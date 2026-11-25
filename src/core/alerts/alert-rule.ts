@@ -1,11 +1,14 @@
 import type { Alert } from "../domain/alert";
 import type { Box } from "../domain/box";
 import type { TelemetrySnapshot } from "../domain/telemetry";
+import type { TemperatureUnit } from "../services/units";
 
 export interface AlertContext {
   box: Box;
   snapshot: TelemetrySnapshot;
   now: number;
+  /** Unit for temperatures in alert messages (values are always stored in °C). */
+  unit?: TemperatureUnit;
 }
 
 /**

@@ -4,7 +4,7 @@ import { shelfReadingAt, type TelemetrySnapshot } from "../domain/telemetry";
 import { DEFAULT_STALE_AFTER_MS } from "./connection-status";
 import { compartmentState, describeCompartment, occupancySource } from "./occupancy";
 import { evaluateTemperature } from "./temperature-status";
-import { formatTemperature } from "./units";
+import { formatTemperature, type TemperatureUnit } from "./units";
 import { trackedCompartmentKeys } from "../domain/shelf-grid";
 
 export type BoxEventType =
@@ -41,7 +41,7 @@ export interface BoxEvent {
 export function deriveEvents(
   box: Box,
   history: readonly TelemetrySnapshot[],
-  gapAfterMs: number = DEFAULT_STALE_AFTER_MS,
+  { gapAfterMs = DEFAULT_STALE_AFTER_MS, unit = "C" }: { gapAfterMs?: number; unit?: TemperatureUnit } = {},
 ): BoxEvent[] {
   const readings = [...history].sort((a, b) => a.recordedAt - b.recordedAt);
   const gapThreshold = Math.max(gapAfterMs, 3 * medianSpacing(readings));
@@ -65,7 +65,7 @@ export function deriveEvents(
     const before = evaluateTemperature(previous.temperatureC, box.thresholds);
     const after = evaluateTemperature(current.temperatureC, box.thresholds);
     if (before !== after && after !== "unknown") {
-      const temp = formatTemperature(current.temperatureC);
+      const temp = formatTemperature(current.temperatureC, unit);
       if (after === "too-high") push("temperature-high", "critical", `${box.name}: too warm (${temp})`, at);
       else if (after === "too-low") push("temperature-low", "warning", `${box.name}: too cold (${temp})`, at);
       else if (before !== "unknown") push("temperature-normal", "info", `${box.name}: back in range (${temp})`, at);

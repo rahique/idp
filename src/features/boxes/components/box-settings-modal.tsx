@@ -6,20 +6,25 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/base/modal/modal";
 import { NumberField } from "@/components/base/number-field/number-field";
+import { Spinner } from "@/components/base/spinner/spinner";
 import { toast } from "@/components/base/toast/toast";
 import type { Box } from "@/core/domain/box";
+import { fromDisplayTemperature, toDisplayTemperature, type TemperatureUnit } from "@/core/services/units";
+import { usePreferences } from "@/features/settings/hooks/use-preferences";
 import { useServices } from "@/providers/services-provider";
 import { boxConfigSchema, type BoxConfigInput } from "../schemas/box-schemas";
 
 type FieldErrors = Partial<Record<keyof BoxConfigInput, string>>;
 
-function toForm(box: Box): BoxConfigInput {
+/** The form shows the range in the user's unit; it is converted back to °C on save. */
+function toForm(box: Box, unit: TemperatureUnit): BoxConfigInput {
+  const show = (celsius: number) => Math.round(toDisplayTemperature(celsius, unit) * 10) / 10;
   return {
     name: box.name,
     description: box.description,
     location: box.location,
-    minC: box.thresholds.minC,
-    maxC: box.thresholds.maxC,
+    minC: show(box.thresholds.minC),
+    maxC: show(box.thresholds.maxC),
   };
 }
 
@@ -28,14 +33,22 @@ export function BoxSettingsModal({ box, onClose }: { box: Box | null; onClose: (
   return (
     <Modal isOpen={box !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Keyed so each box opens with fresh form state. */}
-      {box && <BoxSettingsForm key={box.id} box={box} onClose={onClose} />}
+      {box && <BoxSettingsGate box={box} onClose={onClose} />}
     </Modal>
   );
 }
 
+/** The range is entered in the user's unit, so the form only starts once that unit is known. */
+function BoxSettingsGate({ box, onClose }: { box: Box; onClose: () => void }) {
+  const { ready, preferences } = usePreferences();
+  if (!ready) return <ModalBody className="py-10"><Spinner size="md" /></ModalBody>;
+  return <BoxSettingsForm key={`${box.id}:${preferences.temperatureUnit}`} box={box} onClose={onClose} />;
+}
+
 function BoxSettingsForm({ box, onClose }: { box: Box; onClose: () => void }) {
   const services = useServices();
-  const [form, setForm] = useState<BoxConfigInput>(() => toForm(box));
+  const unit = usePreferences().preferences.temperatureUnit;
+  const [form, setForm] = useState<BoxConfigInput>(() => toForm(box, unit));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
 
@@ -45,7 +58,11 @@ function BoxSettingsForm({ box, onClose }: { box: Box; onClose: () => void }) {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!services) return;
-    const parsed = boxConfigSchema.safeParse(form);
+    const parsed = boxConfigSchema.safeParse({
+      ...form,
+      minC: fromDisplayTemperature(form.minC, unit),
+      maxC: fromDisplayTemperature(form.maxC, unit),
+    });
     if (!parsed.success) {
       const next: FieldErrors = {};
       for (const issue of parsed.error.issues) {
@@ -78,22 +95,24 @@ function BoxSettingsForm({ box, onClose }: { box: Box; onClose: () => void }) {
         <Input label="Description" placeholder="What's stored inside" value={form.description} onChange={(v) => set("description", v)} isInvalid={!!errors.description} errorMessage={errors.description} />
         <div className="grid grid-cols-2 gap-4">
           <NumberField
-            label="Minimum (°C)"
+            label={`Minimum (°${unit})`}
             value={form.minC}
             onChange={(v) => set("minC", v)}
-            step={0.5}
-            minValue={-40}
-            maxValue={60}
+            step={0.1}
+            formatOptions={{ maximumFractionDigits: 1 }}
+            minValue={toDisplayTemperature(-40, unit)}
+            maxValue={toDisplayTemperature(60, unit)}
             isInvalid={!!errors.minC}
             hint={errors.minC}
           />
           <NumberField
-            label="Maximum (°C)"
+            label={`Maximum (°${unit})`}
             value={form.maxC}
             onChange={(v) => set("maxC", v)}
-            step={0.5}
-            minValue={-40}
-            maxValue={60}
+            step={0.1}
+            formatOptions={{ maximumFractionDigits: 1 }}
+            minValue={toDisplayTemperature(-40, unit)}
+            maxValue={toDisplayTemperature(60, unit)}
             isInvalid={!!errors.maxC}
             hint={errors.maxC}
           />

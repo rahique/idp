@@ -308,8 +308,59 @@ await step("old /boxes link redirects to the Shelf Builder", async () => {
   await page.waitForURL("**/shelves");
 });
 
+await step("settings: switching to °F changes temperatures everywhere", async () => {
+  await page.goto(`${BASE_URL}/settings`);
+  await page.getByRole("radio", { name: "Fahrenheit (°F)" }).click();
+  await page.getByText("Settings saved").first().waitFor();
+  await page.goto(BASE_URL);
+  await page.getByRole("link").filter({ hasText: "Medicine Fridge" }).getByText(/°F$/).first().waitFor();
+  await page.goto(`${BASE_URL}/boxes/FRIDGE-A1B2`);
+  await page.getByText(/^Range 35\.6°F to 46\.4°F$/).waitFor();
+  await page.getByRole("button", { name: "Edit box" }).click();
+  await expectValue(dialog().getByRole("textbox", { name: "Minimum (°F)" }), "35.6");
+  await dialog().getByRole("button", { name: "Cancel" }).click();
+});
+
+await step("settings: the unit survives a reload", async () => {
+  await page.reload();
+  await page.getByText(/^Range 35\.6°F to 46\.4°F$/).waitFor();
+});
+
+await step("settings: hiding door alerts removes door events from the history", async () => {
+  await page.goto(`${BASE_URL}/settings`);
+  await page.getByRole("switch", { name: "Show door alerts" }).click({ force: true });
+  await page.getByText("Settings saved").first().waitFor();
+  await page.goto(`${BASE_URL}/alerts`);
+  const table = page.getByRole("grid", { name: "Event history" });
+  await table.waitFor();
+  expect((await table.getByText(/^Door (opened|closed)$/).count()) === 0, "door events still listed");
+  // Restore defaults for later runs in the same browser profile.
+  await page.goto(`${BASE_URL}/settings`);
+  await page.getByRole("switch", { name: "Show door alerts" }).click({ force: true });
+  await page.getByRole("radio", { name: "Celsius (°C)" }).click();
+  await page.screenshot({ path: `${SHOTS}settings.png`, fullPage: true });
+});
+
+await step("phone: the menu button opens navigation", async () => {
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  phone.on("pageerror", (error) => consoleErrors.push(error.message));
+  await phone.goto(BASE_URL);
+  await phone.getByRole("button", { name: "Open menu" }).click();
+  await phone.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Shelf Builder" }).click();
+  await phone.waitForURL("**/shelves");
+  await phone.getByRole("heading", { name: "Shelf Builder" }).waitFor();
+  await phone.screenshot({ path: `${SHOTS}phone.png`, fullPage: true });
+  await phone.close();
+});
+
 await step("no console errors", async () => {
   expect(consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "));
+});
+
+// After the console check: this step requests a missing page on purpose (the 404 is logged).
+await step("unknown pages show a not-found page", async () => {
+  await page.goto(`${BASE_URL}/does-not-exist`);
+  await page.getByText("Page not found").first().waitFor();
 });
 
 await browser.close();

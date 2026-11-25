@@ -9,3 +9,8 @@ export function formatTemperature(celsius: number | null, unit: TemperatureUnit 
   if (celsius === null) return "--";
   return `${toDisplayTemperature(celsius, unit).toFixed(1)}°${unit}`;
 }
+
+/** Converts a value entered in the user's unit back to °C for storage. */
+export function fromDisplayTemperature(value: number, unit: TemperatureUnit): number {
+  return unit === "F" ? Math.round(((value - 32) * (5 / 9)) * 100) / 100 : value;
+}

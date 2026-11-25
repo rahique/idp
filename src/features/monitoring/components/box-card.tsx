@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { StatusChip } from "@/components/boards/status-chip";
 import type { Box } from "@/core/domain/box";
-import { formatTemperature } from "@/core/services/units";
 import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
+import { useTemperatureFormat } from "@/features/settings/hooks/use-preferences";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
 import { formatTime } from "../format";
@@ -16,6 +16,7 @@ export function BoxCard({ box }: { box: Box }) {
   const latest = useLatestTelemetry(box.id);
   const now = useNow();
   const view = toBoxViewModel(box, latest.data, now);
+  const formatTemperature = useTemperatureFormat();
 
   return (
     <Link

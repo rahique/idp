@@ -14,6 +14,8 @@ import { PageHeader } from "@/components/layout/page-header";
 import type { Box } from "@/core/domain/box";
 import type { TimeRangePreset } from "@/core/domain/telemetry";
 import { summarizeFleet } from "@/core/services/fleet-summary";
+import { visibleAlerts, visibleEvents } from "@/core/services/visibility";
+import { usePreferences } from "@/features/settings/hooks/use-preferences";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
 import { formatDateTime } from "@/features/monitoring/format";
 import { useFleetTelemetry } from "@/features/monitoring/hooks/use-fleet-telemetry";
@@ -60,11 +62,14 @@ function ActiveAlerts({ boxes }: { boxes: Box[] }) {
   const services = useServices();
   const fleet = useFleetTelemetry(boxes.map((box) => box.id));
   const now = useNow();
-  const summary = services && fleet.ready ? summarizeFleet(boxes, fleet.latest, services.alerts, now) : null;
+  const { preferences } = usePreferences();
+  const summary =
+    services && fleet.ready ? summarizeFleet(boxes, fleet.latest, services.alerts, now, preferences.temperatureUnit) : null;
+  const alerts = summary ? visibleAlerts(summary.alerts, preferences) : null;
 
   return (
-    <Board title={summary ? `Active now (${summary.alerts.length})` : "Active now"}>
-      {summary ? <ActiveAlertList alerts={summary.alerts} /> : <Skeleton className="h-20 w-full" />}
+    <Board title={alerts ? `Active now (${alerts.length})` : "Active now"}>
+      {alerts ? <ActiveAlertList alerts={alerts} /> : <Skeleton className="h-20 w-full" />}
     </Board>
   );
 }
@@ -74,7 +79,10 @@ function EventHistory({ boxes }: { boxes: Box[] }) {
   const [boxFilter, setBoxFilter] = useState<string>(ALL);
   const [page, setPage] = useState(1);
   const selected = boxFilter === ALL ? boxes : boxes.filter((box) => box.id === boxFilter);
-  const events = useEventHistory(selected, range);
+  const { preferences } = usePreferences();
+  const history = useEventHistory(selected, range, preferences.temperatureUnit);
+  const events =
+    history.status === "ready" ? { ...history, data: visibleEvents(history.data, preferences) } : history;
   const boxName = (id: string) => boxes.find((box) => box.id === id)?.name ?? id;
 
   const total = events.data?.length ?? 0;

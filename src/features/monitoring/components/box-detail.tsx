@@ -13,13 +13,13 @@ import { TemperatureChart } from "@/components/charts/temperature-chart";
 import { PageHeader } from "@/components/layout/page-header";
 import type { Box } from "@/core/domain/box";
 import type { TimeRangePreset } from "@/core/domain/telemetry";
-import { formatTemperature } from "@/core/services/units";
 import { BoxSettingsModal } from "@/features/boxes/components/box-settings-modal";
 import { RemoveBoxDialog } from "@/features/boxes/components/remove-box-dialog";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
 import { isShelfTracked } from "@/core/domain/shelf";
 import { shelfReadingAt } from "@/core/domain/telemetry";
 import { compartmentState } from "@/core/services/occupancy";
+import { usePreferences, useTemperatureFormat } from "@/features/settings/hooks/use-preferences";
 import { ShelfGridCanvas } from "@/features/shelves/components/shelf-grid-canvas";
 import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
@@ -62,6 +62,8 @@ function BoxDetailContent({ box }: { box: Box }) {
   const history = useTelemetryHistory(box.id, range);
   const now = useNow();
   const view = toBoxViewModel(box, latest.data, now);
+  const formatTemperature = useTemperatureFormat();
+  const { preferences } = usePreferences();
 
   return (
     <>
@@ -173,6 +175,7 @@ function BoxDetailContent({ box }: { box: Box }) {
             points={history.data.map((s) => ({ at: s.recordedAt, temperatureC: s.temperatureC }))}
             minC={box.thresholds.minC}
             maxC={box.thresholds.maxC}
+            unit={preferences.temperatureUnit}
             formatTick={range === "1h" || range === "24h" ? formatTime : formatDateTime}
           />
         )}
