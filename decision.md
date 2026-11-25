@@ -193,3 +193,54 @@ timestamp: epoch seconds
 **Consequences:**
 - The firmware must write at least every 2 minutes, or the threshold must be raised.
 - This is still provisional until the firmware's reporting interval is known.
+
+## D-016: Shelves inside boxes; Shelf Builder replaces Box Builder
+**Date:** 2026-11-25 · **Status:** Accepted · **Supersedes:** the layout editor added on this branch (never released)
+
+**Context:** The user clarified the model:
+- A **box** is a physical fridge with an ESP32, connected with its code. Several boxes can be connected.
+- A **shelf** is a space inside a box for items (e.g. boxes of medicine). It has an empty/filled sensor.
+- The user does not need a dashboard layout editor.
+
+**Decision:**
+- `Box.shelves: Shelf[]`. A shelf has a name, what's stored, capacity (item count), notes, and `monitorOccupancy`. A shelf's index is its sensor slot on the device.
+- One shelf per box for now (`MAX_SHELVES_PER_BOX = 1`). Raise the constant when the hardware supports more.
+- Shelves are set up in the "Connect box" dialog and edited later in the **Shelf Builder** (`/shelves`).
+- Box settings (name, location, temperature range) and Remove moved to the box's own page. `/boxes` redirects to `/shelves`.
+- The drag-and-drop layout editor, the layout storage and `@dnd-kit` were removed. The overview uses a fixed responsive grid.
+
+**Consequences:**
+- Boxes saved before shelves existed get a default shelf when read (`parseStoredBox`), so no data migration is needed.
+- Telemetry carries `shelves: ShelfState[]` by slot. The mapper accepts today's single `shelfFilled` flag or a future `shelvesFilled` array.
+
+## D-017: Alert scope (box vs shelf); ignoring a shelf signal
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- Temperature, door and connectivity alerts are **box-level**.
+- "Shelf empty" is **shelf-level**. It fires only for shelves with `monitorOccupancy = true`.
+- An ignored shelf shows "Ignored" in the Shelf Builder and no status anywhere else.
+- `AlertRule.evaluate` now returns `Alert[]` so that one rule can raise an alert per shelf. `Alert.shelfId` is set for shelf alerts.
+
+**Consequences:**
+- Turning off a shelf's signal never affects the box's door or temperature alerts. This is covered by a unit test.
+
+## D-018: Forms validate with zod, not the browser
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:**
+- Native `required` popups fired before our checks, so our specific messages never showed.
+- Number fields with `minValue` silently clamped 0 to 1 and saved it.
+
+**Decision:**
+- Forms use `noValidate`. The same zod schemas validate in the browser and in the API, and field errors show inline.
+- The capacity field has no min/max, so out-of-range values are reported instead of silently corrected.
+- The pairing code format is checked in the form as well as on the server.
+
+## D-019: Browser smoke test with playwright-core and the installed Edge
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- `npm run e2e` drives the real UI in demo mode through the connect, shelf, box-settings and remove flows.
+- It uses `playwright-core` with the locally installed Microsoft Edge (`E2E_CHANNEL=chrome` for Chrome), so no browser download is needed.
+- It runs against `next start`.

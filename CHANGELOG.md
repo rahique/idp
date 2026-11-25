@@ -4,6 +4,22 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-25
+
+### Added
+- **Shelf Builder** (`/shelves`): each connected box's shelf, with what's stored, capacity, notes and live empty/filled status.
+- Shelf setup inside the **Connect box** dialog. A shelf's empty/filled signal can be turned off; an ignored shelf shows no status and raises no alerts, while door and temperature alerts for the box keep working.
+- Edit box (name, location, temperature range) and Remove box on the box page.
+- `DELETE /api/boxes/:boxId` to unpair a box. Pairing is rate limited (5 attempts per user per 10 minutes).
+- Demo-mode boxes persist in the browser.
+- Sidebar shows the signed-in account and sign-out instead of template demo users.
+- Browser smoke test (`npm run e2e`).
+
+### Changed
+- "Add box" is now "Connect box". The pairing code format is checked in the form before contacting the server.
+- Alert rules return a list, so one rule can raise an alert per shelf.
+- `/boxes` redirects to the Shelf Builder.
+
 ## [0.1.0] - 2026-11-25
 
 ### Added
