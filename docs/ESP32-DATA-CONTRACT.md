@@ -1,5 +1,7 @@
 # ESP32 → Realtime Database data contract
 
+For the step-by-step setup (account, provisioning, sign-in, sending, offline buffering, tests), see [ESP32-INTEGRATION.md](./ESP32-INTEGRATION.md).
+
 **Status: provisional** (decision D-005). This is the format the dashboard reads today. If the firmware already uses something else, tell us. Only two files in the dashboard need to change: `src/infrastructure/rtdb/paths.ts` and `telemetry-mapper.ts`.
 
 ## Where to write
@@ -7,7 +9,7 @@
 | Path | What | How |
 |---|---|---|
 | `devices/{deviceId}/latest` | The newest reading | Overwrite (`set`) on every reading |
-| `devices/{deviceId}/readings/{pushId}` | History, including readings buffered while offline | Append (`push`) |
+| `devices/{deviceId}/readings/{timestamp}` | History, including readings buffered while offline | `PUT` one reading, or `PATCH` a batch, keyed by its `timestamp` (add `_1`, `_2` … for several in the same second) |
 
 `deviceId` is the box's ID, e.g. `FRIDGE-A1B2`: uppercase letters, a dash, then 4 letters or digits. It must match the ID the box was provisioned with (`scripts/provision-device.mjs`).
 
@@ -43,4 +45,4 @@ The ESP32 must sign in with its own Firebase Auth account (email/password). The 
 
 - **Interval:** write at least every **2 minutes**. Otherwise the box shows as offline.
 - **History:** the `readings` history is queried by `timestamp`. The rules add the index.
-- **Duplicates:** upload each buffered reading once. If a reading is retried, use the same push key, or accept that a duplicate may appear in charts.
+- **Duplicates:** because history is keyed by timestamp, retrying an upload overwrites the same record and never creates a duplicate.

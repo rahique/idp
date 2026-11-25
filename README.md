@@ -87,7 +87,8 @@ database.rules.json         Realtime Database security rules (paste into the Fir
 ## Going live
 
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers setting up the Firebase project, registering boxes and deploying to Vercel.
-- [docs/ESP32-DATA-CONTRACT.md](docs/ESP32-DATA-CONTRACT.md) describes what the ESP32 firmware must write.
+- [docs/ESP32-INTEGRATION.md](docs/ESP32-INTEGRATION.md) is the step-by-step guide to the ESP32 firmware and Firebase: account, pairing code, sign-in, what to send and when, offline buffering, tests and troubleshooting.
+- [docs/ESP32-DATA-CONTRACT.md](docs/ESP32-DATA-CONTRACT.md) is the field-by-field reference for what the ESP32 firmware must write.
 
 ## Roadmap
 
