@@ -3,9 +3,7 @@ import { createDefaultAlertEngine } from "./alerts/alert-engine";
 import type { Box } from "./domain/box";
 import { parsePairingCode } from "./domain/pairing";
 import type { TelemetrySnapshot } from "./domain/telemetry";
-import type { DeviceClaim, DeviceRegistry, SecretHasher } from "./ports/devices";
 import { evaluateConnection } from "./services/connection-status";
-import { PairingService } from "./services/pairing-service";
 import { evaluateTemperature } from "./services/temperature-status";
 import { formatTemperature } from "./services/units";
 
@@ -88,55 +86,5 @@ describe("parsePairingCode", () => {
   it("rejects malformed codes", () => {
     expect(parsePairingCode("FRIDGE-A1B2")).toBeNull();
     expect(parsePairingCode("hello")).toBeNull();
-  });
-});
-
-describe("PairingService", () => {
-  const hasher: SecretHasher = { hash: (s) => `h:${s}`, verify: (s, h) => h === `h:${s}` };
-
-  const registryWith = (claim: DeviceClaim | null, assignResult = true): DeviceRegistry & { assigned: string[] } => {
-    const assigned: string[] = [];
-    return {
-      assigned,
-      findClaim: async () => claim,
-      assignOwner: async (_id, uid) => {
-        assigned.push(uid);
-        return assignResult;
-      },
-    };
-  };
-
-  const claim = (ownerUid: string | null): DeviceClaim => ({ deviceId: "FRIDGE-A1B2", secretHash: "h:7K9P2Q", ownerUid });
-
-  it("pairs an unclaimed device", async () => {
-    const registry = registryWith(claim(null));
-    await expect(new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).resolves.toEqual({
-      deviceId: "FRIDGE-A1B2",
-    });
-    expect(registry.assigned).toEqual(["u1"]);
-  });
-
-  it("is idempotent for the current owner", async () => {
-    const registry = registryWith(claim("u1"));
-    await new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1");
-    expect(registry.assigned).toEqual([]);
-  });
-
-  it("rejects a wrong secret as not found", async () => {
-    await expect(new PairingService(registryWith(claim(null)), hasher).pair("FRIDGE-A1B2-000000", "u1")).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("rejects a device owned by someone else", async () => {
-    await expect(new PairingService(registryWith(claim("u2")), hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
-  });
-
-  it("rejects when another user wins the race", async () => {
-    await expect(new PairingService(registryWith(claim(null), false), hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
   });
 });

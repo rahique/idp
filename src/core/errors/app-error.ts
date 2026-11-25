@@ -6,6 +6,7 @@ export type AppErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"
+  | "RATE_LIMITED"
   | "NOT_CONFIGURED";
 
 export class AppError extends Error {
@@ -24,5 +25,6 @@ export const HTTP_STATUS_BY_CODE: Record<AppErrorCode, number> = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  RATE_LIMITED: 429,
   NOT_CONFIGURED: 503,
 };
