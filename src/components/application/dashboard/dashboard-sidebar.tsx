@@ -219,6 +219,7 @@ export function DashboardSidebar({
   selected = "home",
   items = DASHBOARD_NAV,
   flat = false,
+  showTemplateExtras = true,
   className,
 }: {
   /** Rendered inside the mobile drawer: always expanded, close button instead of collapse. */
@@ -238,6 +239,8 @@ export function DashboardSidebar({
   items?: DashboardNavItem[];
   /** Removes the floating panel treatment for a sidebar revealed beneath mobile content. */
   flat?: boolean;
+  /** Project change: hides the template's Support / Settings rows and team card. */
+  showTemplateExtras?: boolean;
   className?: string;
 } = {}) {
   const localize = useTemplateCopy();
@@ -253,7 +256,7 @@ export function DashboardSidebar({
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matches = (label: string) => label.toLocaleLowerCase().includes(normalizedQuery);
   const secondaryLabels = ["Support", "Settings"];
-  const secondaryMatch = secondaryLabels.some(matches);
+  const secondaryMatch = showTemplateExtras && secondaryLabels.some(matches);
 
   const activateSearch = useCallback(() => {
     if (!mobile) setCollapsed(false);
@@ -529,6 +532,7 @@ export function DashboardSidebar({
             />
           ))}
         {/* Secondary nav */}
+        {showTemplateExtras && (
         <nav className="flex w-full flex-col gap-1">
           {matches("Support") && (
             <NavItem icon={RiCustomerServiceLine} label="Support" collapsed={collapsed} />
@@ -542,12 +546,15 @@ export function DashboardSidebar({
             />
           )}
         </nav>
+        )}
 
         {/* Team card → opens the profile menu next to the sidebar */}
+        {showTemplateExtras && (
         <DashboardTeamMenu
           collapsed={collapsed}
           className={flat ? "!bg-background-secondary-default" : undefined}
         />
+        )}
       </div>
 
       <SettingsModal
