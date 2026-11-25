@@ -16,10 +16,11 @@ const PRESENTATION: { [K in StatusKind["kind"]]: Record<Extract<StatusKind, { ki
   temperature: { normal: ["Normal", "lime"], "too-low": ["Too cold", "yellow"], "too-high": ["Too warm", "rose"], unknown: ["No data", "gray"] },
   connection: { online: ["Online", "lime"], offline: ["Offline", "gray"], unknown: ["Unknown", "gray"] },
   door: { open: ["Door open", "rose"], closed: ["Door closed", "lime"], unknown: ["Door unknown", "gray"] },
-  shelf: { filled: ["Shelf filled", "lime"], empty: ["Shelf empty", "yellow"], unknown: ["Shelf unknown", "gray"] },
+  shelf: { filled: ["Filled", "lime"], empty: ["Empty", "yellow"], unknown: ["No data", "gray"] },
 };
 
-export function StatusChip(props: StatusKind) {
+/** `prefix` names the subject, e.g. a shelf: "Main shelf: Empty". */
+export function StatusChip(props: StatusKind & { prefix?: string }) {
   const [label, color] = (PRESENTATION[props.kind] as Record<string, [string, ChipColor]>)[props.value];
-  return <Chip color={color}>{label}</Chip>;
+  return <Chip color={color}>{props.prefix ? `${props.prefix}: ${label}` : label}</Chip>;
 }

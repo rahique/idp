@@ -5,11 +5,13 @@ import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { StatusChip } from "@/components/boards/status-chip";
 import type { Box } from "@/core/domain/box";
 import { formatTemperature } from "@/core/services/units";
+import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
-import { useLatestTelemetry } from "../hooks/use-latest-telemetry";
 import { formatTime } from "../format";
+import { useLatestTelemetry } from "../hooks/use-latest-telemetry";
 
+/** Overview card: box-level temperature and door, plus each monitored shelf. */
 export function BoxCard({ box }: { box: Box }) {
   const latest = useLatestTelemetry(box.id);
   const now = useNow();
@@ -18,7 +20,7 @@ export function BoxCard({ box }: { box: Box }) {
   return (
     <Link
       href={`/boxes/${encodeURIComponent(box.id)}`}
-      className="flex flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5 outline-none transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+      className="flex h-full flex-col gap-4 rounded-3xl border border-border-button-default bg-background-primary-default p-5 outline-none transition-colors hover:border-border-button-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
@@ -39,10 +41,10 @@ export function BoxCard({ box }: { box: Box }) {
       <div className="flex flex-wrap gap-1.5">
         <StatusChip kind="temperature" value={view.temperatureStatus} />
         <StatusChip kind="door" value={view.snapshot?.door ?? "unknown"} />
-        <StatusChip kind="shelf" value={view.snapshot?.shelf ?? "unknown"} />
+        <ShelfStatusChips box={box} snapshot={view.snapshot} />
       </div>
 
-      <p className="text-caption-1-regular text-text-tertiary">
+      <p className="mt-auto text-caption-1-regular text-text-tertiary">
         Last reading: {view.snapshot ? formatTime(view.snapshot.recordedAt) : "none yet"}
       </p>
     </Link>

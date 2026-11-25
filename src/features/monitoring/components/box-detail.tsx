@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { RiArrowLeftLine, RiInboxLine } from "@remixicon/react";
-import { ButtonLink } from "@/components/base/buttons/button";
+import { useRouter } from "next/navigation";
+import { RiArrowLeftLine, RiDeleteBinLine, RiInboxLine, RiSettings3Line, RiStackLine } from "@remixicon/react";
+import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { Board } from "@/components/boards/board";
@@ -10,9 +11,13 @@ import { EmptyState } from "@/components/boards/empty-state";
 import { StatusChip } from "@/components/boards/status-chip";
 import { TemperatureChart } from "@/components/charts/temperature-chart";
 import { PageHeader } from "@/components/layout/page-header";
+import type { Box } from "@/core/domain/box";
 import type { TimeRangePreset } from "@/core/domain/telemetry";
 import { formatTemperature } from "@/core/services/units";
+import { BoxSettingsModal } from "@/features/boxes/components/box-settings-modal";
+import { RemoveBoxDialog } from "@/features/boxes/components/remove-box-dialog";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
+import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
 import { formatDateTime, formatTime } from "../format";
@@ -44,8 +49,11 @@ export function BoxDetail({ boxId }: { boxId: string }) {
   return <BoxDetailContent box={box} />;
 }
 
-function BoxDetailContent({ box }: { box: NonNullable<ReturnType<typeof useBoxes>["data"]>[number] }) {
+function BoxDetailContent({ box }: { box: Box }) {
   const [range, setRange] = useState<TimeRangePreset>("24h");
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const router = useRouter();
   const latest = useLatestTelemetry(box.id);
   const history = useTelemetryHistory(box.id, range);
   const now = useNow();
@@ -56,7 +64,17 @@ function BoxDetailContent({ box }: { box: NonNullable<ReturnType<typeof useBoxes
       <PageHeader
         title={box.name}
         description={`${box.id} · ${box.location || "No location set"}`}
-        actions={<StatusChip kind="connection" value={view.connection} />}
+        actions={
+          <>
+            <StatusChip kind="connection" value={view.connection} />
+            <Button variant="secondary" leadingIcon={RiSettings3Line} onClick={() => setEditing(true)}>
+              Edit box
+            </Button>
+            <Button variant="secondary" leadingIcon={RiDeleteBinLine} onClick={() => setRemoving(true)}>
+              Remove
+            </Button>
+          </>
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -72,8 +90,28 @@ function BoxDetailContent({ box }: { box: NonNullable<ReturnType<typeof useBoxes
         <Board title="Door">
           <StatusChip kind="door" value={view.snapshot?.door ?? "unknown"} />
         </Board>
-        <Board title="Shelf">
-          <StatusChip kind="shelf" value={view.snapshot?.shelf ?? "unknown"} />
+        <Board
+          title="Shelf"
+          actions={
+            <ButtonLink href="/shelves" variant="ghost" size="small" leadingIcon={RiStackLine}>
+              Edit
+            </ButtonLink>
+          }
+        >
+          <div className="flex flex-col gap-1.5">
+            {box.shelves.map((shelf) => (
+              <p key={shelf.id} className="text-body-2-regular text-text-secondary">
+                {shelf.contents || shelf.name}
+                {shelf.capacity ? ` · holds ${shelf.capacity}` : ""}
+              </p>
+            ))}
+            <div className="flex flex-wrap gap-1.5">
+              <ShelfStatusChips box={box} snapshot={view.snapshot} />
+            </div>
+            {box.shelves.every((shelf) => !shelf.monitorOccupancy) && (
+              <p className="text-caption-1-regular text-text-tertiary">Empty/filled signal ignored</p>
+            )}
+          </div>
         </Board>
         <Board title="Last reading">
           <p className="text-headline-medium text-text-primary">
@@ -117,6 +155,8 @@ function BoxDetailContent({ box }: { box: NonNullable<ReturnType<typeof useBoxes
           />
         )}
       </Board>
+      <BoxSettingsModal box={editing ? box : null} onClose={() => setEditing(false)} />
+      <RemoveBoxDialog box={removing ? box : null} onClose={() => setRemoving(false)} onRemoved={() => router.push("/")} />
     </>
   );
 }
