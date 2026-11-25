@@ -26,7 +26,8 @@ import { cx, sortCx } from "@/utils/cx";
  *   soft    bg background/secondary/default text text/secondary
  */
 
-type ChipVariant = "bold" | "subtle" | "caption";
+// Project change: exported for StatusChip.
+export type ChipVariant = "bold" | "subtle" | "caption";
 export type ChipColor = "orange" | "lime" | "rose" | "yellow" | "cyan" | "blue" | "purple" | "neutral" | "gray" | "soft";
 
 /** Background and text pair per colour, shared with Tag Group's tags. */

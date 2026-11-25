@@ -8,14 +8,14 @@ import { Button, ButtonLink } from "@/components/base/buttons/button";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Skeleton } from "@/components/base/skeleton/skeleton";
 import { EmptyState } from "@/components/boards/empty-state";
-import { StatusChip } from "@/components/boards/status-chip";
 import { PageHeader } from "@/components/layout/page-header";
 import type { Box } from "@/core/domain/box";
-import { shelfStateAt } from "@/core/domain/telemetry";
+import { isShelfTracked } from "@/core/domain/shelf";
 import { PairBoxModal } from "@/features/boxes/components/pair-box-modal";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
 import { useLatestTelemetry } from "@/features/monitoring/hooks/use-latest-telemetry";
 import { ShelfEditor } from "./shelf-editor";
+import { ShelfStatusChip } from "./shelf-status-chips";
 
 /** Lay out the shelf of a connected box, and connect new boxes. */
 export function ShelfBuilder() {
@@ -104,10 +104,10 @@ function BoxBar({
         </div>
       )}
       <div className="flex items-center gap-2 pb-1.5">
-        {shelf.monitorOccupancy ? (
-          <StatusChip kind="shelf" value={shelfStateAt(latest.data, 0)} prefix={shelf.name} />
+        {isShelfTracked(shelf) ? (
+          <ShelfStatusChip shelf={shelf} snapshot={latest.data} slot={0} />
         ) : (
-          <Chip color="gray">{shelf.name}: signal ignored</Chip>
+          <Chip color="gray">{shelf.name}: all compartments ignored</Chip>
         )}
       </div>
       {locked && boxes.length > 1 && (

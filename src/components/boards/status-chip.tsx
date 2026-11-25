@@ -1,4 +1,4 @@
-import { Chip, type ChipColor } from "@/components/base/badges/chip";
+import { Chip, type ChipColor, type ChipVariant } from "@/components/base/badges/chip";
 import type { DoorState, ShelfState } from "@/core/domain/telemetry";
 import type { ConnectionStatus, TemperatureStatus } from "@/core/domain/status";
 
@@ -19,8 +19,21 @@ const PRESENTATION: { [K in StatusKind["kind"]]: Record<Extract<StatusKind, { ki
   shelf: { filled: ["Filled", "lime"], empty: ["Empty", "yellow"], unknown: ["No data", "gray"] },
 };
 
-/** `prefix` names the subject, e.g. a shelf: "Main shelf: Empty". */
-export function StatusChip(props: StatusKind & { prefix?: string }) {
+/** Colour for a status, for callers that render their own text. */
+export function statusColor(props: StatusKind): ChipColor {
+  return (PRESENTATION[props.kind] as Record<string, [string, ChipColor]>)[props.value][1];
+}
+
+/**
+ * `prefix` names the subject ("Main shelf: Empty"); `text` replaces the
+ * standard wording while keeping the status colour ("2 empty").
+ */
+export function StatusChip(props: StatusKind & { prefix?: string; text?: string; variant?: ChipVariant }) {
   const [label, color] = (PRESENTATION[props.kind] as Record<string, [string, ChipColor]>)[props.value];
-  return <Chip color={color}>{props.prefix ? `${props.prefix}: ${label}` : label}</Chip>;
+  const body = props.text ?? label;
+  return (
+    <Chip color={color} variant={props.variant}>
+      {props.prefix ? `${props.prefix}: ${body}` : body}
+    </Chip>
+  );
 }

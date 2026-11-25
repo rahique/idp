@@ -1,20 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RiEqualizerLine, RiSave3Line } from "@remixicon/react";
+import { RiEqualizerLine, RiEyeLine, RiEyeOffLine, RiSave3Line } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { Switch } from "@/components/base/switch/switch";
 import { toast } from "@/components/base/toast/toast";
 import { Board } from "@/components/boards/board";
+import { StatusChip } from "@/components/boards/status-chip";
 import type { Box } from "@/core/domain/box";
 import type { Shelf } from "@/core/domain/shelf";
 import {
   compartmentKey,
   compartmentName,
   equalTracks,
+  isCompartmentTracked,
+  setAllTracked,
   setCompartmentLabel,
+  setCompartmentTracked,
+  trackedCompartmentKeys,
   type ShelfGrid,
 } from "@/core/domain/shelf-grid";
+import { shelfReadingAt } from "@/core/domain/telemetry";
+import { compartmentState, occupancySource } from "@/core/services/occupancy";
+import { useLatestTelemetry } from "@/features/monitoring/hooks/use-latest-telemetry";
 import { fieldErrors, shelfSchema } from "@/features/boxes/schemas/box-schemas";
 import { useServices } from "@/providers/services-provider";
 import { GridSizeFields } from "./grid-size-fields";
@@ -23,7 +32,8 @@ import { ShelfGridCanvas, type CompartmentRef } from "./shelf-grid-canvas";
 
 /**
  * Edits one shelf: its compartment grid (rows, columns, drag-to-resize lines,
- * compartment names) and its details. Works on a draft; nothing is stored
+ * compartment names, which compartments' empty/filled signal is tracked) and
+ * its details. Live occupancy is shown on the grid while editing. Works on a draft; nothing is stored
  * until Save.
  */
 export function ShelfEditor({
@@ -41,6 +51,9 @@ export function ShelfEditor({
   const [selected, setSelected] = useState<CompartmentRef | null>(null);
   const [errors, setErrors] = useState<ShelfErrors>({});
   const [saving, setSaving] = useState(false);
+  const latest = useLatestTelemetry(box.id);
+  const reading = shelfReadingAt(latest.data, slot);
+  const stateOf = latest.status === "ready" ? (key: string) => compartmentState(reading, key) : undefined;
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(saved);
 
@@ -87,7 +100,10 @@ export function ShelfEditor({
 
   const selectedName = selected ? compartmentName(selected.row, selected.column) : null;
   const selectedLabel = selected ? (draft.grid.labels[compartmentKey(selected.row, selected.column)] ?? "") : "";
+  const selectedKey = selected ? compartmentKey(selected.row, selected.column) : null;
+  const selectedTracked = selectedKey ? isCompartmentTracked(draft.grid, selectedKey) : false;
   const compartments = draft.grid.rowHeights.length * draft.grid.columnWidths.length;
+  const trackedCount = trackedCompartmentKeys(draft.grid).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -95,20 +111,40 @@ export function ShelfEditor({
         <Board
           title="Layout"
           actions={
-            <Button
-              variant="secondary"
-              size="small"
-              leadingIcon={RiEqualizerLine}
-              onClick={() =>
-                setGrid({
-                  ...draft.grid,
-                  columnWidths: equalTracks(draft.grid.columnWidths.length),
-                  rowHeights: equalTracks(draft.grid.rowHeights.length),
-                })
-              }
-            >
-              Even out
-            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="small"
+                leadingIcon={RiEyeLine}
+                onClick={() => setGrid(setAllTracked(draft.grid, true))}
+                disabled={trackedCount === compartments}
+              >
+                Track all
+              </Button>
+              <Button
+                variant="secondary"
+                size="small"
+                leadingIcon={RiEyeOffLine}
+                onClick={() => setGrid(setAllTracked(draft.grid, false))}
+                disabled={trackedCount === 0}
+              >
+                Ignore all
+              </Button>
+              <Button
+                variant="secondary"
+                size="small"
+                leadingIcon={RiEqualizerLine}
+                onClick={() =>
+                  setGrid({
+                    ...draft.grid,
+                    columnWidths: equalTracks(draft.grid.columnWidths.length),
+                    rowHeights: equalTracks(draft.grid.rowHeights.length),
+                  })
+                }
+              >
+                Even out
+              </Button>
+            </div>
           }
         >
           <GridSizeFields grid={draft.grid} onChange={setGrid} />
@@ -117,33 +153,64 @@ export function ShelfEditor({
             onChange={setGrid}
             selected={selected}
             onSelect={setSelected}
+            stateOf={stateOf}
             className="aspect-[16/9] max-h-[520px] min-h-64"
           />
           <p className="text-body-2-regular text-text-tertiary">
-            {compartments} {compartments === 1 ? "compartment" : "compartments"}. Drag the lines between rows or columns
-            to resize them, or focus a line and use the arrow keys. Click a compartment to name it.
+            {compartments} {compartments === 1 ? "compartment" : "compartments"}, {trackedCount} tracked for empty /
+            filled. Drag the lines between rows or columns to resize them, or focus a line and use the arrow keys.
+            Click a compartment to name it or to ignore its signal.
           </p>
         </Board>
 
         <div className="flex flex-col gap-4">
           <Board title={selectedName ? `Compartment ${selectedName}` : "Compartment"}>
-            {selected ? (
-              <Input
-                label="Name"
-                placeholder="e.g. Insulin pens"
-                value={selectedLabel}
-                onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    grid: setCompartmentLabel(current.grid, selected.row, selected.column, value),
-                  }))
-                }
-                isInvalid={!!errors.grid}
-                errorMessage={errors.grid}
-                hint="Leave empty to show just its position."
-              />
+            {selected && selectedKey ? (
+              <>
+                <Input
+                  label="Name"
+                  placeholder="e.g. Insulin pens"
+                  value={selectedLabel}
+                  onChange={(value) =>
+                    setDraft((current) => ({
+                      ...current,
+                      grid: setCompartmentLabel(current.grid, selected.row, selected.column, value),
+                    }))
+                  }
+                  isInvalid={!!errors.grid}
+                  errorMessage={errors.grid}
+                  hint="Leave empty to show just its position."
+                />
+                <div className="flex items-start justify-between gap-4 rounded-xl border border-border-button-default p-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-body-medium text-text-primary">Track empty / filled</span>
+                    <span className="text-body-2-regular text-text-tertiary">
+                      {selectedTracked
+                        ? "Shows this compartment's status and alerts when it is empty."
+                        : "Ignored: no status and no alerts for this compartment."}
+                    </span>
+                    {selectedTracked && stateOf && (
+                      <span className="flex items-center gap-1.5 text-body-2-regular text-text-secondary">
+                        Now: <StatusChip kind="shelf" value={stateOf(selectedKey)} variant="caption" />
+                      </span>
+                    )}
+                  </div>
+                  <Switch
+                    aria-label={`Track empty / filled for ${selectedName}`}
+                    isSelected={selectedTracked}
+                    onChange={(tracked) => setGrid(setCompartmentTracked(draft.grid, selected.row, selected.column, tracked))}
+                  />
+                </div>
+                {latest.status === "ready" && occupancySource(reading) === "shelf" && (
+                  <p className="text-body-2-regular text-text-tertiary">
+                    This box reports one empty/filled signal for the whole shelf, so tracked compartments share it.
+                  </p>
+                )}
+              </>
             ) : (
-              <p className="text-body-2-regular text-text-tertiary">Click a compartment in the layout to name it.</p>
+              <p className="text-body-2-regular text-text-tertiary">
+                Click a compartment in the layout to name it or to choose whether its empty/filled signal is tracked.
+              </p>
             )}
           </Board>
 
