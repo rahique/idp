@@ -4,10 +4,12 @@ import { useState, type FormEvent } from "react";
 import { RiLink } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
 import { Divider } from "@/components/base/divider/divider";
+import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { Input } from "@/components/base/input/input";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/base/modal/modal";
 import { toast } from "@/components/base/toast/toast";
 import { createDefaultShelf, type Shelf } from "@/core/domain/shelf";
+import { GridSizeFields } from "@/features/shelves/components/grid-size-fields";
 import { ShelfFields, type ShelfErrors } from "@/features/shelves/components/shelf-fields";
 import { useServices } from "@/providers/services-provider";
 import { fieldErrors, pairBoxRequestSchema, shelfSchema } from "../schemas/box-schemas";
@@ -33,6 +35,17 @@ function PairBoxForm({ onDone }: { onDone: () => void }) {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [shelfErrors, setShelfErrors] = useState<ShelfErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const fade = useScrollFade();
+
+  // Editing a field clears its error; the rest are re-checked on submit.
+  const patchShelf = (patch: Partial<Shelf>) => {
+    setShelf((current) => ({ ...current, ...patch }));
+    setShelfErrors((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(patch) as (keyof Shelf)[]) delete next[key];
+      return next;
+    });
+  };
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -66,27 +79,41 @@ function PairBoxForm({ onDone }: { onDone: () => void }) {
         title="Connect a box"
         description="Enter the pairing code from the label on the box, e.g. FRIDGE-A1B2-7K9P2Q, then set up its shelf."
       />
-      <ModalBody className="flex flex-col gap-5">
-        <section className="flex flex-col gap-4">
-          <Input
-            label="Pairing code"
-            placeholder="FRIDGE-XXXX-XXXXXX"
-            autoFocus
-            isRequired
-            value={code}
-            onChange={(value) => setCode(value.toUpperCase())}
-            isInvalid={codeError !== null}
-            errorMessage={codeError ?? undefined}
-            inputDir="ltr"
-          />
-          <Input label="Box name" placeholder="Medicine Fridge" hint="Optional. You can change it later." value={name} onChange={setName} />
-        </section>
-        <Divider />
-        <section className="flex flex-col gap-3">
-          <h3 className="text-headline-medium text-text-primary">Shelf</h3>
-          <ShelfFields value={shelf} onChange={(patch) => setShelf((current) => ({ ...current, ...patch }))} errors={shelfErrors} />
-        </section>
-      </ModalBody>
+      {/* The body scrolls on short screens so the footer buttons always stay visible. */}
+      <div className="relative min-h-0">
+        <div onScroll={fade.onScroll} className="max-h-[min(62vh,620px)] overflow-y-auto">
+          <ModalBody className="flex flex-col gap-5">
+            <section className="flex flex-col gap-4">
+              <Input
+                label="Pairing code"
+                placeholder="FRIDGE-XXXX-XXXXXX"
+                autoFocus
+                isRequired
+                validationBehavior="aria"
+                value={code}
+                onChange={(value) => {
+                  setCode(value.toUpperCase());
+                  setCodeError(null);
+                }}
+                isInvalid={codeError !== null}
+                errorMessage={codeError ?? undefined}
+                inputDir="ltr"
+              />
+              <Input label="Box name" placeholder="Medicine Fridge" hint="Optional. You can change it later." value={name} onChange={setName} />
+            </section>
+            <Divider />
+            <section className="flex flex-col gap-3">
+              <h3 className="text-headline-medium text-text-primary">Shelf</h3>
+              <GridSizeFields grid={shelf.grid} onChange={(grid) => patchShelf({ grid })} />
+              <p className="text-body-2-regular text-text-tertiary">
+                Resize and name the compartments, and add what&apos;s stored, in the Shelf Builder after connecting.
+              </p>
+              <ShelfFields compact value={shelf} onChange={patchShelf} errors={shelfErrors} />
+            </section>
+          </ModalBody>
+        </div>
+        <ScrollFade progress={fade.progress} />
+      </div>
       <ModalFooter>
         <Button type="button" variant="secondary" onClick={onDone} disabled={submitting}>
           Cancel

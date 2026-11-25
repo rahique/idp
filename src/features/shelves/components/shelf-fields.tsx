@@ -17,8 +17,11 @@ export function ShelfFields({
   value,
   onChange,
   errors = {},
+  compact = false,
 }: {
   value: Shelf;
+  /** Only what's needed while connecting; contents and notes are edited in the Shelf Builder. */
+  compact?: boolean;
   /** Receives only the changed fields; the parent merges them with a functional update. */
   onChange: (patch: Partial<Shelf>) => void;
   errors?: ShelfErrors;
@@ -26,11 +29,14 @@ export function ShelfFields({
   const set = <K extends keyof Shelf>(key: K, next: Shelf[K]) => onChange({ [key]: next } as Partial<Shelf>);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+    // Container query: name and capacity sit side by side only when this form itself is wide enough,
+    // whether it is in a dialog or the narrow Shelf Builder side panel.
+    <div className="@container flex flex-col gap-4">
+      <div className="grid gap-4 @lg:grid-cols-[1fr_180px]">
         <Input
           label="Shelf name"
           isRequired
+          validationBehavior="aria"
           value={value.name}
           onChange={(v) => set("name", v)}
           isInvalid={!!errors.name}
@@ -47,7 +53,8 @@ export function ShelfFields({
           hint={errors.capacity ?? "How many items fit"}
         />
       </div>
-      <Input
+      {!compact && (
+        <Input
         label="What's stored"
         placeholder="e.g. Insulin pens"
         value={value.contents}
@@ -55,7 +62,9 @@ export function ShelfFields({
         isInvalid={!!errors.contents}
         errorMessage={errors.contents}
       />
-      <Input
+      )}
+      {!compact && (
+        <Input
         label="Notes"
         placeholder="e.g. Keep away from the door"
         value={value.notes}
@@ -63,6 +72,7 @@ export function ShelfFields({
         isInvalid={!!errors.notes}
         errorMessage={errors.notes}
       />
+      )}
       <div className="flex items-start justify-between gap-4 rounded-xl border border-border-button-default p-3">
         <div className="flex flex-col gap-0.5">
           <span className="text-body-medium text-text-primary">Track empty / filled</span>
