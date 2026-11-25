@@ -18,12 +18,13 @@ import { StatBoard } from "@/components/boards/stat-board";
 import { PageHeader } from "@/components/layout/page-header";
 import type { Box } from "@/core/domain/box";
 import { summarizeFleet } from "@/core/services/fleet-summary";
-import { formatTemperature } from "@/core/services/units";
+import { visibleAlerts } from "@/core/services/visibility";
 import { ActiveAlertList } from "@/features/alerts/components/active-alert-list";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
 import { BoxCard } from "@/features/monitoring/components/box-card";
 import { useFleetTelemetry } from "@/features/monitoring/hooks/use-fleet-telemetry";
 import { useNow } from "@/hooks/use-now";
+import { usePreferences, useTemperatureFormat } from "@/features/settings/hooks/use-preferences";
 import { useServices } from "@/providers/services-provider";
 
 const CONNECT_HREF = "/shelves?connect=1";
@@ -72,7 +73,11 @@ function FleetOverview({ boxes }: { boxes: Box[] }) {
   const services = useServices();
   const fleet = useFleetTelemetry(boxes.map((box) => box.id));
   const now = useNow();
-  const summary = services ? summarizeFleet(boxes, fleet.latest, services.alerts, now) : null;
+  const { preferences } = usePreferences();
+  const formatTemperature = useTemperatureFormat();
+  const fleetSummary = services ? summarizeFleet(boxes, fleet.latest, services.alerts, now, preferences.temperatureUnit) : null;
+  // Alert categories the user hid in Settings are neither listed nor counted.
+  const summary = fleetSummary ? { ...fleetSummary, alerts: visibleAlerts(fleetSummary.alerts, preferences) } : null;
   const pending = !fleet.ready || !summary;
 
   const stat = (value: string | number) => (pending ? <Skeleton className="h-8 w-12" /> : value);
