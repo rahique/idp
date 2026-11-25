@@ -1,0 +1,20 @@
+/**
+ * Pairing code printed on (or shown by) each box, e.g. "FRIDGE-A1B2-7K9P".
+ *
+ *   FRIDGE-A1B2   → device ID, derived from the ESP32 chip ID
+ *   7K9P          → claim secret, proves physical access to the box
+ */
+
+export interface PairingCode {
+  deviceId: string;
+  secret: string;
+}
+
+const PAIRING_CODE_PATTERN = /^([A-Z]+-[A-Z0-9]{4})-([A-Z0-9]{4})$/;
+
+export function parsePairingCode(input: string): PairingCode | null {
+  const normalized = input.trim().toUpperCase().replace(/\s+/g, "");
+  const match = PAIRING_CODE_PATTERN.exec(normalized);
+  if (!match) return null;
+  return { deviceId: match[1], secret: match[2] };
+}

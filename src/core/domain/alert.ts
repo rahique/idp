@@ -1,0 +1,18 @@
+import type { Severity } from "./status";
+
+export type AlertType =
+  | "temperature-high"
+  | "temperature-low"
+  | "door-open"
+  | "shelf-empty"
+  | "device-offline";
+
+/** An alert produced by evaluating the current state of a box. */
+export interface Alert {
+  type: AlertType;
+  boxId: string;
+  severity: Severity;
+  message: string;
+  /** Timestamp of the reading that triggered the alert (epoch ms). */
+  triggeredAt: number;
+}
