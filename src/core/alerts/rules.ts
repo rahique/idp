@@ -1,5 +1,6 @@
 import type { Alert } from "../domain/alert";
-import { shelfStateAt } from "../domain/telemetry";
+import { shelfReadingAt } from "../domain/telemetry";
+import { describeCompartment, summarizeShelf } from "../services/occupancy";
 import { DEFAULT_STALE_AFTER_MS, evaluateConnection } from "../services/connection-status";
 import { evaluateTemperature } from "../services/temperature-status";
 import { formatTemperature } from "../services/units";
@@ -65,21 +66,32 @@ export class DoorOpenRule implements AlertRule {
   }
 }
 
-/** Skips shelves whose occupancy signal is ignored (monitorOccupancy = false). */
+/**
+ * Shelf occupancy, respecting per-compartment "ignore" settings:
+ * - per-compartment sensing: one alert per tracked compartment that is empty
+ * - one sensor for the shelf: one alert for the shelf, if any compartment is tracked
+ * Ignored compartments never raise anything.
+ */
 export class ShelfEmptyRule implements AlertRule {
   evaluate({ box, snapshot }: AlertContext): Alert[] {
     return box.shelves.flatMap((shelf, slot): Alert[] => {
-      if (!shelf.monitorOccupancy || shelfStateAt(snapshot, slot) !== "empty") return [];
-      return [
-        {
-          type: "shelf-empty",
-          boxId: box.id,
-          shelfId: shelf.id,
-          severity: "info",
-          message: `${box.name}: ${shelf.name} is empty${shelf.contents ? ` (${shelf.contents})` : ""}`,
-          triggeredAt: snapshot.recordedAt,
-        },
-      ];
+      const occupancy = summarizeShelf(shelf, shelfReadingAt(snapshot, slot));
+      if (occupancy.ignored || occupancy.state !== "empty") return [];
+      const base = {
+        type: "shelf-empty" as const,
+        boxId: box.id,
+        shelfId: shelf.id,
+        severity: "info" as const,
+        triggeredAt: snapshot.recordedAt,
+      };
+      if (occupancy.source === "shelf") {
+        return [{ ...base, message: `${box.name}: ${shelf.name} is empty${shelf.contents ? ` (${shelf.contents})` : ""}` }];
+      }
+      return occupancy.emptyKeys.map((key) => ({
+        ...base,
+        compartmentKey: key,
+        message: `${box.name}: ${shelf.name} ${describeCompartment(shelf, key)} is empty`,
+      }));
     });
   }
 }

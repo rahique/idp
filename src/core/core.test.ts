@@ -3,7 +3,8 @@ import { createDefaultAlertEngine } from "./alerts/alert-engine";
 import type { Box } from "./domain/box";
 import { parsePairingCode } from "./domain/pairing";
 import { createDefaultShelf, normalizeShelves } from "./domain/shelf";
-import type { TelemetrySnapshot } from "./domain/telemetry";
+import type { ShelfReading, ShelfState, TelemetrySnapshot } from "./domain/telemetry";
+import { setAllTracked, setCompartmentLabel, setCompartmentTracked } from "./domain/shelf-grid";
 import { evaluateConnection } from "./services/connection-status";
 import { evaluateTemperature } from "./services/temperature-status";
 import { formatTemperature } from "./services/units";
@@ -19,11 +20,16 @@ const box: Box = {
   createdAt: 0,
 };
 
+/** A reading from firmware with one sensor for the whole shelf. */
+const shelfOnly = (state: ShelfState): ShelfReading => ({ state, compartments: {} });
+/** A reading from firmware with a sensor per compartment. */
+const perCompartment = (compartments: Record<string, ShelfState>): ShelfReading => ({ state: "unknown", compartments });
+
 const snapshot = (overrides: Partial<TelemetrySnapshot> = {}): TelemetrySnapshot => ({
   boxId: box.id,
   temperatureC: 5,
   door: "closed",
-  shelves: ["filled"],
+  shelves: [shelfOnly("filled")],
   deviceWarning: "none",
   recordedAt: 1_000_000,
   ...overrides,
@@ -65,22 +71,40 @@ describe("AlertEngine", () => {
 
   it("raises every matching condition", () => {
     const types = engine
-      .evaluate({ box, snapshot: snapshot({ temperatureC: 12, door: "open", shelves: ["empty"] }), now })
+      .evaluate({ box, snapshot: snapshot({ temperatureC: 12, door: "open", shelves: [shelfOnly("empty")] }), now })
       .map((a) => a.type);
     expect(types).toEqual(["temperature-high", "door-open", "shelf-empty"]);
   });
 
-  it("names the shelf and its contents in a shelf alert", () => {
-    const [alert] = engine.evaluate({ box, snapshot: snapshot({ shelves: ["empty"] }), now });
+  it("raises one shelf alert when the device has a single shelf sensor", () => {
+    const alerts = engine.evaluate({ box, snapshot: snapshot({ shelves: [shelfOnly("empty")] }), now });
+    expect(alerts).toHaveLength(1);
+    const [alert] = alerts;
     expect(alert).toMatchObject({ type: "shelf-empty", shelfId: "shelf-1", message: "Medicine Fridge: Shelf 1 is empty (Insulin)" });
   });
 
-  it("ignores an empty shelf whose signal is turned off, but still alerts on door and temperature", () => {
-    const ignored = { ...box, shelves: [{ ...box.shelves[0], monitorOccupancy: false }] };
+  it("ignores a shelf whose compartments are all ignored, but still alerts on door and temperature", () => {
+    const ignored = { ...box, shelves: [{ ...box.shelves[0], grid: setAllTracked(box.shelves[0].grid, false) }] };
     const types = engine
-      .evaluate({ box: ignored, snapshot: snapshot({ temperatureC: 12, door: "open", shelves: ["empty"] }), now })
+      .evaluate({ box: ignored, snapshot: snapshot({ temperatureC: 12, door: "open", shelves: [shelfOnly("empty")] }), now })
       .map((a) => a.type);
     expect(types).toEqual(["temperature-high", "door-open"]);
+  });
+
+  it("alerts per empty compartment, skipping ignored ones", () => {
+    let grid = setCompartmentLabel(box.shelves[0].grid, 1, 2, "Milk");
+    grid = setCompartmentTracked(grid, 0, 0, false);
+    const withGrid = { ...box, shelves: [{ ...box.shelves[0], grid }] };
+    const reading = perCompartment({ "0-0": "empty", "0-1": "filled", "1-2": "empty" });
+    const alerts = engine.evaluate({ box: withGrid, snapshot: snapshot({ shelves: [reading] }), now });
+    expect(alerts.map((a) => [a.compartmentKey, a.message])).toEqual([["1-2", "Medicine Fridge: Shelf 1 B3 (Milk) is empty"]]);
+  });
+
+  it("raises nothing when only ignored compartments are empty", () => {
+    const grid = setCompartmentTracked(box.shelves[0].grid, 0, 0, false);
+    const withGrid = { ...box, shelves: [{ ...box.shelves[0], grid }] };
+    const reading = perCompartment({ "0-0": "empty", "0-1": "filled" });
+    expect(engine.evaluate({ box: withGrid, snapshot: snapshot({ shelves: [reading] }), now })).toEqual([]);
   });
 
   it("treats a missing shelf reading as unknown, not empty", () => {

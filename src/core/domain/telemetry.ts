@@ -11,6 +11,16 @@ export type DoorState = "open" | "closed" | "unknown";
 
 export type ShelfState = "filled" | "empty" | "unknown";
 
+/**
+ * Occupancy reported for one shelf. Firmware with a single shelf sensor fills
+ * only `state`; firmware with a sensor per compartment also fills
+ * `compartments`, keyed "row-column".
+ */
+export interface ShelfReading {
+  state: ShelfState;
+  compartments: Record<string, ShelfState>;
+}
+
 /** Warning raised by the device itself, if the firmware reports one. */
 export type DeviceTemperatureWarning = "too-low" | "too-high" | "none";
 
@@ -19,15 +29,17 @@ export interface TelemetrySnapshot {
   /** Temperature in degrees Celsius; `null` when the sensor reported nothing. */
   temperatureC: number | null;
   door: DoorState;
-  /** Occupancy per shelf sensor slot (index 0 = first shelf). */
-  shelves: ShelfState[];
+  /** Occupancy per shelf slot (index 0 = first shelf). */
+  shelves: ShelfReading[];
   deviceWarning: DeviceTemperatureWarning;
   /** When the sensor took the reading (epoch milliseconds). */
   recordedAt: number;
 }
 
-export function shelfStateAt(snapshot: TelemetrySnapshot | null, slot: number): ShelfState {
-  return snapshot?.shelves[slot] ?? "unknown";
+const NO_READING: ShelfReading = { state: "unknown", compartments: {} };
+
+export function shelfReadingAt(snapshot: TelemetrySnapshot | null, slot: number): ShelfReading {
+  return snapshot?.shelves[slot] ?? NO_READING;
 }
 
 export type TimeRangePreset = "1h" | "24h" | "7d" | "30d";

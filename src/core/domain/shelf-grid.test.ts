@@ -7,7 +7,10 @@ import {
   moveDivider,
   normalizeTracks,
   resizeGrid,
+  setAllTracked,
   setCompartmentLabel,
+  setCompartmentTracked,
+  trackedCompartmentKeys,
 } from "./shelf-grid";
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -85,5 +88,33 @@ describe("compartment labels", () => {
     const grid = setCompartmentLabel(createGrid(1, 1), 0, 0, "  Insulin ");
     expect(grid.labels).toEqual({ "0-0": "Insulin" });
     expect(setCompartmentLabel(grid, 0, 0, " ").labels).toEqual({});
+  });
+});
+
+describe("compartment tracking", () => {
+  it("tracks every compartment by default", () => {
+    expect(trackedCompartmentKeys(createGrid(1, 3))).toEqual(["0-0", "0-1", "0-2"]);
+  });
+
+  it("ignores and re-tracks a single compartment", () => {
+    const ignored = setCompartmentTracked(createGrid(1, 3), 0, 1, false);
+    expect(ignored.ignored).toEqual(["0-1"]);
+    expect(trackedCompartmentKeys(ignored)).toEqual(["0-0", "0-2"]);
+    expect(setCompartmentTracked(ignored, 0, 1, true).ignored).toEqual([]);
+  });
+
+  it("does not duplicate an ignored key", () => {
+    const twice = setCompartmentTracked(setCompartmentTracked(createGrid(1, 2), 0, 0, false), 0, 0, false);
+    expect(twice.ignored).toEqual(["0-0"]);
+  });
+
+  it("tracks or ignores everything at once", () => {
+    expect(setAllTracked(createGrid(2, 2), false).ignored).toEqual(["0-0", "0-1", "1-0", "1-1"]);
+    expect(setAllTracked(setAllTracked(createGrid(2, 2), false), true).ignored).toEqual([]);
+  });
+
+  it("drops ignored compartments that fall outside a smaller grid", () => {
+    const grid = setCompartmentTracked(setCompartmentTracked(createGrid(2, 3), 0, 2, false), 1, 0, false);
+    expect(resizeGrid(grid, 2, 2).ignored).toEqual(["1-0"]);
   });
 });

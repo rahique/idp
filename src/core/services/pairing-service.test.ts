@@ -49,13 +49,13 @@ describe("PairingService.pair", () => {
 
   it("stores the shelf set up while connecting, or a default shelf", async () => {
     const t = setup(null);
-    const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", monitorOccupancy: false, grid: createGrid(1, 4) };
+    const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", grid: { ...createGrid(1, 4), ignored: ["0-3"] } };
     await t.service.pair(CODE, "u1", { name: "x", shelves: [shelf] });
     expect(t.created[0].box.shelves).toEqual([shelf]);
 
     const d = setup(null);
     await d.service.pair(CODE, "u1", { name: "x" });
-    expect(d.created[0].box.shelves).toMatchObject([{ id: "shelf-1", monitorOccupancy: true }]);
+    expect(d.created[0].box.shelves).toMatchObject([{ id: "shelf-1", grid: { ignored: [] } }]);
   });
 
   it("is idempotent for the current owner", async () => {
