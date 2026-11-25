@@ -312,3 +312,26 @@ timestamp: epoch seconds
 - There's no event storage, and no offline/online notification while nobody has the dashboard open. Pushing notifications would need a scheduled server job, which is out of scope for now.
 - Long ranges are only as detailed as the readings the query returns.
 - Firmware fields the dashboard doesn't have yet aren't shown: firmware version and the count of readings waiting to sync. They will be added when the ESP32 data format is known (D-005).
+
+## D-024: User preferences: temperature unit and alert categories
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- **Where they live:** `UserPreferences` holds the temperature unit (°C/°F) and which alert categories to show (temperature, door, shelf, connectivity). They're stored per user at `users/{uid}/preferences`, or in localStorage in demo mode.
+- **Loading:** one `PreferencesProvider` loads them once for the whole app. When each component loaded its own copy, a dialog opened right after page load briefly saw the °C default and filled °C values into a field labelled °F, so saving would have stored the wrong range.
+- **Unit:**
+  - Temperatures are always stored in °C, and the unit is applied only for display and entry.
+  - Alert and event messages are built in the user's unit.
+  - The box settings form converts on save.
+  - The form waits until the preferences have loaded.
+  - Temperature fields step by 0.1, because React Aria snaps values to the step and 0.5 turned 35.6°F into 35.5°F.
+- **Alert categories:** hidden ones are filtered when displayed (`visibleAlerts`, `visibleEvents`). They are left out of lists and counts but still evaluated.
+- **Theme** stays per browser, using Board UI's ThemeToggle and localStorage.
+
+## D-025: Phone navigation and error pages
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- **Phone menu:** below `lg` the sidebar is hidden, and a top bar with a menu button opens the same sidebar in Board UI's Drawer.
+- **Error page:** `(dashboard)/error.tsx` shows a "Try again" message inside the app frame, using Next 16's `retry()`.
+- **Not-found page:** `app/not-found.tsx` handles unknown addresses.

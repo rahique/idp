@@ -4,6 +4,18 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-25
+
+### Added
+- **Settings:** profile, light/dark theme, temperature unit (°C/°F) and which alert categories to show (temperature, door, shelf, connectivity). Saved per user (per browser in demo mode).
+- °F throughout: cards, box page, chart, alert and event messages, and the box temperature range (entered in °F, stored in °C).
+- Phone navigation: menu button and slide-in sidebar below desktop width.
+- Error page with "Try again" and a not-found page.
+
+### Fixed
+- Box settings could show °C values under a °F label right after page load; preferences now load once for the whole app and the form waits for them.
+- Temperature range fields no longer round to the nearest 0.5.
+
 ## [0.5.0] - 2026-11-25
 
 ### Added

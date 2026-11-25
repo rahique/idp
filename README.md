@@ -102,7 +102,8 @@ database.rules.json         Realtime Database security rules (paste into the Fir
 - [ ] **Phase 4: Real data.** Connect to Firebase and confirm the ESP32 data format (decision D-005)
 - [x] **Phase 5: Devices.** Device list, connection status, unpairing (provisioning script: Phase 7)
 - [x] **Phase 6: Alerts.** Active alerts, event history table with ranges and box filter
-- [ ] **Phase 7: Polish.** Settings (°C/°F, notifications), mobile navigation, accessibility, deployment
+- [x] **Phase 7a: Settings and polish.** °C/°F, alert categories, theme, phone navigation, error pages
+- [ ] **Phase 7b: Deployment.** Device provisioning script, security headers, deployment guide
 
 ## Contributing
 
