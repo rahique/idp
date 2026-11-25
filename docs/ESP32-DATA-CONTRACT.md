@@ -1,0 +1,46 @@
+# ESP32 → Realtime Database data contract
+
+**Status: provisional** (decision D-005). This is the format the dashboard reads today. If the firmware already uses something else, tell us. Only two files in the dashboard need to change: `src/infrastructure/rtdb/paths.ts` and `telemetry-mapper.ts`.
+
+## Where to write
+
+| Path | What | How |
+|---|---|---|
+| `devices/{deviceId}/latest` | The newest reading | Overwrite (`set`) on every reading |
+| `devices/{deviceId}/readings/{pushId}` | History, including readings buffered while offline | Append (`push`) |
+
+`deviceId` is the box's ID, e.g. `FRIDGE-A1B2`: uppercase letters, a dash, then 4 letters or digits. It must match the ID the box was provisioned with (`scripts/provision-device.mjs`).
+
+The ESP32 must sign in with its own Firebase Auth account (email/password). The security rules only let that account (`deviceClaims/{deviceId}/deviceUid`) write under `devices/{deviceId}`.
+
+## Reading format
+
+```json
+{
+  "temperature": 4.2,
+  "doorOpen": false,
+  "shelfFilled": true,
+  "compartmentsFilled": { "0-0": true, "0-1": false, "1-2": null },
+  "tempWarning": "none",
+  "timestamp": 1795600000
+}
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `timestamp` | number | **yes** | When the sensor took the reading, as **Unix seconds**. Keep the original time when uploading buffered readings later. |
+| `temperature` | number or null | no | °C |
+| `doorOpen` | boolean | no | `true` = open |
+| `shelfFilled` | boolean | no | One sensor for the whole shelf |
+| `compartmentsFilled` | object | no | One sensor per compartment. Keys are `"row-column"` counted from 0 (`"1-2"` is compartment **B3** in the Shelf Builder). `null` means no reading. |
+| `tempWarning` | `"low"` / `"high"` / `"none"` | no | The device's own threshold warning. The dashboard also checks its own range. |
+
+**Missing fields:**
+- A field that's left out shows as "No data" or "Unknown". It is never treated as empty or closed.
+- A reading without a valid `timestamp` is ignored.
+
+## Timing
+
+- **Interval:** write at least every **2 minutes**. Otherwise the box shows as offline.
+- **History:** the `readings` history is queried by `timestamp`. The rules add the index.
+- **Duplicates:** upload each buffered reading once. If a reading is retried, use the same push key, or accept that a duplicate may appear in charts.

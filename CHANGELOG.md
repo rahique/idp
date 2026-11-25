@@ -4,6 +4,17 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-25
+
+### Added
+- `npm run provision`: issues a box's pairing code and registers it in Firebase (dry run unless `--write`).
+- `docs/DEPLOYMENT.md`: step-by-step Firebase, provisioning and Vercel setup with a check per step.
+- `docs/ESP32-DATA-CONTRACT.md`: exactly what the ESP32 must write.
+- Security headers on every response; `X-Powered-By` removed.
+
+### Security
+- `npm audit` is clean: patched `@grpc/grpc-js` pinned via an npm override.
+
 ## [0.6.0] - 2026-11-25
 
 ### Added

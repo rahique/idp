@@ -1,6 +1,6 @@
 {
   "name": "idp-fridge",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/shelf-builder.smoke.mjs"
+    "e2e": "node e2e/shelf-builder.smoke.mjs",
+    "provision": "node scripts/provision-device.mjs"
   },
   "dependencies": {
     "@internationalized/date": "^3.12.4",
@@ -38,5 +39,8 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.6"
   }
 }
