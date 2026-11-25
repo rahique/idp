@@ -73,7 +73,7 @@ function BoxSettingsForm({ box, onClose }: { box: Box; onClose: () => void }) {
     <form onSubmit={onSubmit} noValidate>
       <ModalHeader icon={RiSettings3Line} title="Box settings" description={box.id} />
       <ModalBody className="flex flex-col gap-4">
-        <Input label="Name" isRequired value={form.name} onChange={(v) => set("name", v)} isInvalid={!!errors.name} errorMessage={errors.name} />
+        <Input label="Name" isRequired validationBehavior="aria" value={form.name} onChange={(v) => set("name", v)} isInvalid={!!errors.name} errorMessage={errors.name} />
         <Input label="Location" placeholder="Lab 2.14" value={form.location} onChange={(v) => set("location", v)} isInvalid={!!errors.location} errorMessage={errors.location} />
         <Input label="Description" placeholder="What's stored inside" value={form.description} onChange={(v) => set("description", v)} isInvalid={!!errors.description} errorMessage={errors.description} />
         <div className="grid grid-cols-2 gap-4">
