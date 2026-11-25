@@ -27,4 +27,11 @@ export class AdminDeviceRegistry implements DeviceRegistry {
     });
     return result.committed;
   }
+
+  async releaseOwner(deviceId: string, ownerUid: string): Promise<void> {
+    await this.db.ref(`${rtdbPaths.claim(deviceId)}/ownerUid`).transaction((current) => {
+      if (current === ownerUid) return null; // delete the field
+      return undefined; // abort: no longer ours
+    });
+  }
 }

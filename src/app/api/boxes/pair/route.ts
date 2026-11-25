@@ -6,8 +6,8 @@ import { getPairingService } from "@/server/container";
 import { errorResponse } from "@/server/http";
 
 /**
- * POST /api/boxes/pair  { code: "FRIDGE-A1B2-7K9P2Q" }
- * Links the box with that pairing code to the signed-in user.
+ * POST /api/boxes/pair  { code: "FRIDGE-A1B2-7K9P2Q", name?: "Medicine Fridge" }
+ * Claims the box for the signed-in user and creates its configuration.
  * Not yet tested against a real Firebase project (see decision.md).
  */
 export async function POST(request: Request) {
@@ -16,8 +16,8 @@ export async function POST(request: Request) {
     const body = pairBoxRequestSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) throw new AppError("VALIDATION", body.error.issues[0]?.message ?? "Invalid request.");
 
-    const result = await getPairingService().pair(body.data.code, uid);
-    return NextResponse.json(result);
+    const result = await getPairingService().pair(body.data.code, uid, body.data.name);
+    return NextResponse.json(result, { status: 201 });
   } catch (error) {
     return errorResponse(error);
   }
