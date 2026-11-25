@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "devices": {
+      "$deviceId": {
+        ".read": "auth != null && root.child('deviceClaims').child($deviceId).child('ownerUid').val() === auth.uid",
+        ".write": "auth != null && root.child('deviceClaims').child($deviceId).child('deviceUid').val() === auth.uid",
+        "readings": {
+          ".indexOn": ["timestamp"]
+        }
+      }
+    },
+
+    "deviceClaims": {
+      ".read": false,
+      ".write": false
+    },
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}
