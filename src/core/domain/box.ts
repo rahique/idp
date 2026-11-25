@@ -10,6 +10,7 @@ export interface TemperatureThresholds {
 }
 
 export interface Box {
+  /** Equals `deviceId` while every box has exactly one ESP32 (decision.md D-006). */
   id: string;
   name: string;
   description: string;

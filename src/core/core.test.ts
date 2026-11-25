@@ -83,7 +83,7 @@ describe("AlertEngine", () => {
 
 describe("parsePairingCode", () => {
   it("parses and normalises a code", () => {
-    expect(parsePairingCode(" fridge-a1b2-7k9p ")).toEqual({ deviceId: "FRIDGE-A1B2", secret: "7K9P" });
+    expect(parsePairingCode(" fridge-a1b2-7k9p2q ")).toEqual({ deviceId: "FRIDGE-A1B2", secret: "7K9P2Q" });
   });
   it("rejects malformed codes", () => {
     expect(parsePairingCode("FRIDGE-A1B2")).toBeNull();
@@ -106,11 +106,11 @@ describe("PairingService", () => {
     };
   };
 
-  const claim = (ownerUid: string | null): DeviceClaim => ({ deviceId: "FRIDGE-A1B2", secretHash: "h:7K9P", ownerUid });
+  const claim = (ownerUid: string | null): DeviceClaim => ({ deviceId: "FRIDGE-A1B2", secretHash: "h:7K9P2Q", ownerUid });
 
   it("pairs an unclaimed device", async () => {
     const registry = registryWith(claim(null));
-    await expect(new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P", "u1")).resolves.toEqual({
+    await expect(new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).resolves.toEqual({
       deviceId: "FRIDGE-A1B2",
     });
     expect(registry.assigned).toEqual(["u1"]);
@@ -118,24 +118,24 @@ describe("PairingService", () => {
 
   it("is idempotent for the current owner", async () => {
     const registry = registryWith(claim("u1"));
-    await new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P", "u1");
+    await new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1");
     expect(registry.assigned).toEqual([]);
   });
 
   it("rejects a wrong secret as not found", async () => {
-    await expect(new PairingService(registryWith(claim(null)), hasher).pair("FRIDGE-A1B2-0000", "u1")).rejects.toMatchObject({
+    await expect(new PairingService(registryWith(claim(null)), hasher).pair("FRIDGE-A1B2-000000", "u1")).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
 
   it("rejects a device owned by someone else", async () => {
-    await expect(new PairingService(registryWith(claim("u2")), hasher).pair("FRIDGE-A1B2-7K9P", "u1")).rejects.toMatchObject({
+    await expect(new PairingService(registryWith(claim("u2")), hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).rejects.toMatchObject({
       code: "CONFLICT",
     });
   });
 
   it("rejects when another user wins the race", async () => {
-    await expect(new PairingService(registryWith(claim(null), false), hasher).pair("FRIDGE-A1B2-7K9P", "u1")).rejects.toMatchObject({
+    await expect(new PairingService(registryWith(claim(null), false), hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).rejects.toMatchObject({
       code: "CONFLICT",
     });
   });
