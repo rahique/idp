@@ -1,12 +1,13 @@
 import { AppError, type AppErrorCode } from "@/core/errors/app-error";
+import type { BoxSetup } from "@/core/domain/pairing";
 import type { BoxPairing } from "@/core/ports/pairing";
 
 /** Calls our own API routes; the server verifies the claim with the Admin SDK. */
 export class HttpBoxPairing implements BoxPairing {
   constructor(private readonly getIdToken: () => Promise<string | null>) {}
 
-  async pair(code: string, name: string): Promise<{ boxId: string }> {
-    return this.request("/api/boxes/pair", { method: "POST", body: JSON.stringify({ code, name }) });
+  async pair(code: string, setup: BoxSetup): Promise<{ boxId: string }> {
+    return this.request("/api/boxes/pair", { method: "POST", body: JSON.stringify({ code, ...setup }) });
   }
 
   async unpair(boxId: string): Promise<void> {

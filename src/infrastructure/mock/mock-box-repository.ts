@@ -1,20 +1,8 @@
-import { z } from "zod";
 import type { Box } from "@/core/domain/box";
 import type { BoxRepository } from "@/core/ports/boxes";
 import type { Observer, Unsubscribe } from "@/core/ports/telemetry";
+import { parseStoredBox } from "../serialization/box-schema";
 import { MOCK_BOXES } from "./mock-data";
-
-const storedBoxesSchema = z.array(
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string(),
-    location: z.string(),
-    deviceId: z.string(),
-    thresholds: z.object({ minC: z.number(), maxC: z.number() }),
-    createdAt: z.number(),
-  }),
-);
 
 /**
  * DEVELOPMENT ONLY. Boxes are kept in this browser's localStorage, seeded with
@@ -55,8 +43,9 @@ export class MockBoxRepository implements BoxRepository {
     try {
       const raw = window.localStorage.getItem(this.storageKey);
       if (!raw) return null;
-      const parsed = storedBoxesSchema.safeParse(JSON.parse(raw));
-      return parsed.success ? parsed.data : null;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return null;
+      return parsed.map(parseStoredBox).filter((box): box is Box => box !== null);
     } catch {
       return null;
     }

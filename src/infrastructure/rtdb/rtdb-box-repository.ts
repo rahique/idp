@@ -1,19 +1,9 @@
 import { onValue, ref, remove, set, type Database } from "firebase/database";
-import { z } from "zod";
 import type { Box } from "@/core/domain/box";
 import type { BoxRepository } from "@/core/ports/boxes";
 import type { Observer, Unsubscribe } from "@/core/ports/telemetry";
+import { parseStoredBox } from "../serialization/box-schema";
 import { rtdbPaths } from "./paths";
-
-const storedBoxSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().default(""),
-  location: z.string().default(""),
-  deviceId: z.string(),
-  thresholds: z.object({ minC: z.number(), maxC: z.number() }),
-  createdAt: z.number(),
-});
 
 /** Box configuration owned by one signed-in user. */
 export class RtdbBoxRepository implements BoxRepository {
@@ -28,9 +18,8 @@ export class RtdbBoxRepository implements BoxRepository {
       (snap) => {
         const raw: Record<string, unknown> = snap.val() ?? {};
         const boxes = Object.values(raw)
-          .map((value) => storedBoxSchema.safeParse(value))
-          .filter((result) => result.success)
-          .map((result) => result.data)
+          .map(parseStoredBox)
+          .filter((box): box is Box => box !== null)
           .sort((a, b) => a.createdAt - b.createdAt);
         observer.next(boxes);
       },

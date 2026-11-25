@@ -1,14 +1,39 @@
 import { z } from "zod";
+import { parsePairingCode } from "@/core/domain/pairing";
+import { MAX_SHELVES_PER_BOX } from "@/core/domain/shelf";
+
+/** One shelf as entered in the Shelf Builder. Also validates API input. */
+export const shelfSchema = z.object({
+  id: z.string().regex(/^shelf-\d{1,2}$/, "Invalid shelf ID."),
+  name: z.string().trim().min(1, "Give the shelf a name.").max(40, "Keep the name under 40 characters."),
+  contents: z.string().trim().max(80, "Keep this under 80 characters."),
+  capacity: z
+    .number({ error: "Enter a whole number." })
+    .int("Enter a whole number.")
+    .min(1, "Capacity must be at least 1.")
+    .max(10_000, "That's more than a shelf can hold.")
+    .nullable(),
+  notes: z.string().trim().max(300, "Keep notes under 300 characters."),
+  monitorOccupancy: z.boolean(),
+});
+
+export type ShelfInput = z.infer<typeof shelfSchema>;
 
 /** Request body for POST /api/boxes/pair. */
 export const pairBoxRequestSchema = z.object({
-  code: z.string().trim().min(1, "Enter the pairing code from the box label.").max(64),
-  name: z.string().trim().max(60).default(""),
+  code: z
+    .string()
+    .trim()
+    .min(1, "Enter the pairing code from the box label.")
+    .max(64)
+    .refine((code) => parsePairingCode(code) !== null, "That pairing code is not in the expected format."),
+  name: z.string().trim().max(60, "Keep the name under 60 characters.").default(""),
+  shelves: z.array(shelfSchema).max(MAX_SHELVES_PER_BOX).optional(),
 });
 
 export type PairBoxRequest = z.infer<typeof pairBoxRequestSchema>;
 
-/** Box settings form. */
+/** Box settings form (name, location, temperature range). */
 export const boxConfigSchema = z
   .object({
     name: z.string().trim().min(1, "Give the box a name.").max(60, "Keep the name under 60 characters."),
@@ -23,3 +48,13 @@ export const boxConfigSchema = z
   });
 
 export type BoxConfigInput = z.infer<typeof boxConfigSchema>;
+
+/** First validation message per field, for showing next to inputs. */
+export function fieldErrors<T extends string>(error: z.ZodError): Partial<Record<T, string>> {
+  const result: Partial<Record<T, string>> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0] as T;
+    result[key] ??= issue.message;
+  }
+  return result;
+}
