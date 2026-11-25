@@ -20,7 +20,7 @@ export const MOCK_BOXES: Box[] = [
         name: "Main shelf",
         contents: "Insulin pens",
         capacity: 12,
-        grid: { columnWidths: [0.4, 0.3, 0.3], rowHeights: [0.6, 0.4], labels: { "0-0": "Insulin", "1-2": "Spare" } },
+        grid: { columnWidths: [0.4, 0.3, 0.3], rowHeights: [0.6, 0.4], labels: { "0-0": "Insulin", "1-2": "Spare" }, ignored: ["1-2"] },
       },
     ],
     createdAt: Date.UTC(2026, 10, 1),
@@ -40,8 +40,23 @@ export function mockSnapshotAt(boxId: string, at: number): TelemetrySnapshot {
     boxId,
     temperatureC: Math.round((base + excursion) * 10) / 10,
     door: doorOpen ? "open" : "closed",
-    shelves: [shelfFilled ? "filled" : "empty"],
+    shelves: [{ state: shelfFilled ? "filled" : "empty", compartments: mockCompartments(minutes) }],
     deviceWarning: "none",
     recordedAt: at,
   };
+}
+
+/**
+ * Demo per-compartment readings for any grid up to 10 × 10. Each compartment
+ * empties now and then on its own cycle, so the UI shows a mix.
+ */
+function mockCompartments(minutes: number): Record<string, "filled" | "empty"> {
+  const result: Record<string, "filled" | "empty"> = {};
+  for (let row = 0; row < 10; row++) {
+    for (let column = 0; column < 10; column++) {
+      const period = 50 + ((row * 7 + column * 13) % 37);
+      result[`${row}-${column}`] = Math.floor(minutes / period) % 6 === 2 ? "empty" : "filled";
+    }
+  }
+  return result;
 }

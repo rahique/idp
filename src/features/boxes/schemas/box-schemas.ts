@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parsePairingCode } from "@/core/domain/pairing";
 import { MAX_SHELVES_PER_BOX } from "@/core/domain/shelf";
-import { MAX_TRACKS, MIN_TRACK_FRACTION, MIN_TRACKS } from "@/core/domain/shelf-grid";
+import { isInside, MAX_TRACKS, MIN_TRACK_FRACTION, MIN_TRACKS } from "@/core/domain/shelf-grid";
 
 const tracksSchema = z
   .array(z.number().min(MIN_TRACK_FRACTION - 0.0001).max(1))
@@ -13,7 +13,11 @@ export const shelfGridSchema = z.object({
   columnWidths: tracksSchema,
   rowHeights: tracksSchema,
   labels: z.record(z.string().regex(/^\d+-\d+$/), z.string().trim().max(30, "Keep labels under 30 characters.")),
-});
+  ignored: z.array(z.string().regex(/^\d+-\d+$/)).max(MAX_TRACKS * MAX_TRACKS),
+}).refine(
+  (grid) => [...grid.ignored, ...Object.keys(grid.labels)].every((key) => isInside(key, grid.rowHeights.length, grid.columnWidths.length)),
+  "A compartment setting points outside the shelf.",
+);
 
 /** One shelf as entered in the Shelf Builder. Also validates API input. */
 export const shelfSchema = z.object({
@@ -27,7 +31,6 @@ export const shelfSchema = z.object({
     .max(10_000, "That's more than a shelf can hold.")
     .nullable(),
   notes: z.string().trim().max(300, "Keep notes under 300 characters."),
-  monitorOccupancy: z.boolean(),
   grid: shelfGridSchema,
 });
 

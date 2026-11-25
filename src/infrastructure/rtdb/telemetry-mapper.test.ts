@@ -15,7 +15,7 @@ describe("mapRawTelemetry", () => {
       boxId: "FRIDGE-A1B2",
       temperatureC: 4.2,
       door: "open",
-      shelves: ["empty"],
+      shelves: [{ state: "empty", compartments: {} }],
       deviceWarning: "too-high",
       recordedAt: 1_795_600_000_000,
     });
@@ -31,10 +31,17 @@ describe("mapRawTelemetry", () => {
   });
 
   it("maps a multi-shelf array in slot order", () => {
-    expect(mapRawTelemetry("b", { shelvesFilled: [true, false, null], timestamp: 1 })?.shelves).toEqual([
+    expect(mapRawTelemetry("b", { shelvesFilled: [true, false, null], timestamp: 1 })?.shelves.map((s) => s.state)).toEqual([
       "filled",
       "empty",
       "unknown",
+    ]);
+  });
+
+  it("maps per-compartment readings onto the first shelf", () => {
+    const raw = { shelfFilled: true, compartmentsFilled: { "0-0": true, "1-2": false, "0-1": null }, timestamp: 1 };
+    expect(mapRawTelemetry("b", raw)?.shelves).toEqual([
+      { state: "filled", compartments: { "0-0": "filled", "1-2": "empty", "0-1": "unknown" } },
     ]);
   });
 

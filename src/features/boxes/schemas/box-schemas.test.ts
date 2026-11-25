@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGrid } from "@/core/domain/shelf-grid";
 import { fieldErrors, pairBoxRequestSchema, shelfSchema } from "./box-schemas";
 
-const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", monitorOccupancy: true, grid: createGrid(2, 3) };
+const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", grid: createGrid(2, 3) };
 
 describe("shelfSchema", () => {
   it("accepts a valid shelf and trims text", () => {
@@ -27,10 +27,11 @@ describe("shelfSchema", () => {
 
 describe("shelf grid validation", () => {
   it.each([
-    ["sizes that don't add up", { columnWidths: [0.5, 0.2], rowHeights: [1], labels: {} }],
-    ["a track thinner than the minimum", { columnWidths: [0.99, 0.01], rowHeights: [1], labels: {} }],
-    ["more than 10 columns", { columnWidths: new Array(11).fill(1 / 11), rowHeights: [1], labels: {} }],
-    ["a malformed label key", { columnWidths: [1], rowHeights: [1], labels: { "a/b": "x" } }],
+    ["sizes that don't add up", { columnWidths: [0.5, 0.2], rowHeights: [1], labels: {}, ignored: [] }],
+    ["a track thinner than the minimum", { columnWidths: [0.99, 0.01], rowHeights: [1], labels: {}, ignored: [] }],
+    ["more than 10 columns", { columnWidths: new Array(11).fill(1 / 11), rowHeights: [1], labels: {}, ignored: [] }],
+    ["a malformed label key", { columnWidths: [1], rowHeights: [1], labels: { "a/b": "x" }, ignored: [] }],
+    ["an ignored compartment outside the grid", { columnWidths: [1], rowHeights: [1], labels: {}, ignored: ["3-3"] }],
   ])("rejects %s", (_label, grid) => {
     expect(shelfSchema.safeParse({ ...shelf, grid }).success).toBe(false);
   });

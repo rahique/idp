@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Box } from "@/core/domain/box";
-import { createGrid, normalizeTracks, type ShelfGrid } from "@/core/domain/shelf-grid";
+import { createGrid, isInside, normalizeTracks, setAllTracked, type ShelfGrid } from "@/core/domain/shelf-grid";
 import { DEFAULT_GRID_COLUMNS, DEFAULT_GRID_ROWS, normalizeShelves } from "@/core/domain/shelf";
 
 const DEFAULT_GRID: ShelfGrid = createGrid(DEFAULT_GRID_ROWS, DEFAULT_GRID_COLUMNS);
@@ -10,18 +10,16 @@ const storedGridSchema = z
   .object({
     columnWidths: z.array(z.number()).optional(),
     rowHeights: z.array(z.number()).optional(),
-    labels: z.record(z.string().regex(/^\d+-\d+$/), z.string()).optional().catch(undefined),
+    labels: z.record(z.string(), z.string()).optional().catch(undefined),
+    ignored: z.array(z.string()).optional().catch(undefined),
   })
   .transform((grid): ShelfGrid => {
     const columnWidths = normalizeTracks(grid.columnWidths, DEFAULT_GRID_COLUMNS);
     const rowHeights = normalizeTracks(grid.rowHeights, DEFAULT_GRID_ROWS);
-    const labels = Object.fromEntries(
-      Object.entries(grid.labels ?? {}).filter(([key]) => {
-        const [row, column] = key.split("-").map(Number);
-        return row < rowHeights.length && column < columnWidths.length;
-      }),
-    );
-    return { columnWidths, rowHeights, labels };
+    const inside = (key: string) => isInside(key, rowHeights.length, columnWidths.length);
+    const labels = Object.fromEntries(Object.entries(grid.labels ?? {}).filter(([key]) => inside(key)));
+    const ignored = [...new Set((grid.ignored ?? []).filter(inside))].sort();
+    return { columnWidths, rowHeights, labels, ignored };
   })
   .catch(DEFAULT_GRID);
 
@@ -31,9 +29,16 @@ const storedShelfSchema = z.object({
   contents: z.string().catch(""),
   capacity: z.number().int().positive().nullable().catch(null),
   notes: z.string().catch(""),
-  monitorOccupancy: z.boolean().catch(true),
+  /** Pre-0.4 shelf-wide switch; only read to migrate it into the grid. */
+  monitorOccupancy: z.boolean().optional().catch(undefined),
   grid: storedGridSchema.optional().transform((grid) => grid ?? DEFAULT_GRID),
-});
+}).transform(({ monitorOccupancy, ...shelf }) =>
+  // A shelf saved with its signal switched off becomes "every compartment ignored",
+  // unless it already has per-compartment settings.
+  monitorOccupancy === false && shelf.grid.ignored.length === 0
+    ? { ...shelf, grid: setAllTracked(shelf.grid, false) }
+    : shelf,
+);
 
 /**
  * Parses a stored box (Realtime Database or demo localStorage). Boxes saved
