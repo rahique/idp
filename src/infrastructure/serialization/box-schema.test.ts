@@ -25,8 +25,7 @@ describe("parseStoredBox", () => {
       contents: "Insulin",
       capacity: 12,
       notes: "n",
-      monitorOccupancy: false,
-      grid: { columnWidths: [0.7, 0.3], rowHeights: [1], labels: { "0-1": "Spare" } },
+      grid: { columnWidths: [0.7, 0.3], rowHeights: [1], labels: { "0-1": "Spare" }, ignored: ["0-1"] },
     };
     expect(parseStoredBox({ ...stored, shelves: [shelf] })?.shelves).toEqual([shelf]);
   });
@@ -35,7 +34,7 @@ describe("parseStoredBox", () => {
     const shelf = { id: "shelf-1", name: "Top", capacity: -3, monitorOccupancy: "no" };
     expect(parseStoredBox({ ...stored, shelves: [shelf] })?.shelves[0]).toMatchObject({
       capacity: null,
-      monitorOccupancy: true,
+      grid: { ignored: [] },
       contents: "",
     });
   });
@@ -50,6 +49,18 @@ describe("parseStoredBox", () => {
     const repaired = parseStoredBox({ ...stored, shelves: [{ id: "shelf-1", name: "Top", grid }] })?.shelves[0].grid;
     expect(repaired?.columnWidths).toEqual([0.5, 0.5]);
     expect(repaired?.rowHeights).toEqual([0.5, 0.5]);
+  });
+
+  it("migrates a shelf saved with its signal switched off to all compartments ignored", () => {
+    const shelf = { id: "shelf-1", name: "Top", monitorOccupancy: false, grid: { columnWidths: [0.5, 0.5], rowHeights: [1] } };
+    const parsed = parseStoredBox({ ...stored, shelves: [shelf] })?.shelves[0];
+    expect(parsed?.grid.ignored).toEqual(["0-0", "0-1"]);
+    expect(parsed).not.toHaveProperty("monitorOccupancy");
+  });
+
+  it("drops duplicate and out-of-grid ignored keys", () => {
+    const grid = { columnWidths: [0.5, 0.5], rowHeights: [1], ignored: ["0-1", "0-1", "4-4", "x"] };
+    expect(parseStoredBox({ ...stored, shelves: [{ id: "shelf-1", name: "Top", grid }] })?.shelves[0].grid.ignored).toEqual(["0-1"]);
   });
 
   it("rejects a box missing required fields", () => {

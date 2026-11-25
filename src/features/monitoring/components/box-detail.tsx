@@ -17,6 +17,9 @@ import { formatTemperature } from "@/core/services/units";
 import { BoxSettingsModal } from "@/features/boxes/components/box-settings-modal";
 import { RemoveBoxDialog } from "@/features/boxes/components/remove-box-dialog";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
+import { isShelfTracked } from "@/core/domain/shelf";
+import { shelfReadingAt } from "@/core/domain/telemetry";
+import { compartmentState } from "@/core/services/occupancy";
 import { ShelfGridCanvas } from "@/features/shelves/components/shelf-grid-canvas";
 import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
@@ -101,19 +104,16 @@ function BoxDetailContent({ box }: { box: Box }) {
         >
           <div className="flex flex-col gap-1.5">
             {box.shelves.map((shelf) => (
-              <div key={shelf.id} className="flex flex-col gap-1.5">
-                <p className="text-body-2-regular text-text-secondary">
-                  {shelf.contents || shelf.name}
-                  {shelf.capacity ? ` · holds ${shelf.capacity}` : ""}
-                </p>
-                <ShelfGridCanvas grid={shelf.grid} className="h-24" />
-              </div>
+              <p key={shelf.id} className="text-body-2-regular text-text-secondary">
+                {shelf.contents || shelf.name}
+                {shelf.capacity ? ` · holds ${shelf.capacity}` : ""}
+              </p>
             ))}
             <div className="flex flex-wrap gap-1.5">
               <ShelfStatusChips box={box} snapshot={view.snapshot} />
             </div>
-            {box.shelves.every((shelf) => !shelf.monitorOccupancy) && (
-              <p className="text-caption-1-regular text-text-tertiary">Empty/filled signal ignored</p>
+            {box.shelves.every((shelf) => !isShelfTracked(shelf)) && (
+              <p className="text-caption-1-regular text-text-tertiary">All compartments ignored</p>
             )}
           </div>
         </Board>
@@ -124,6 +124,24 @@ function BoxDetailContent({ box }: { box: Box }) {
           <span className="text-caption-1-regular text-text-tertiary">Taken by the sensor, not upload time</span>
         </Board>
       </div>
+
+      {box.shelves.map((shelf, slot) => (
+        <Board
+          key={shelf.id}
+          title={`${shelf.name} layout`}
+          actions={
+            <ButtonLink href="/shelves" variant="ghost" size="small" leadingIcon={RiStackLine}>
+              Edit layout
+            </ButtonLink>
+          }
+        >
+          <ShelfGridCanvas
+            grid={shelf.grid}
+            stateOf={view.snapshot ? (key) => compartmentState(shelfReadingAt(view.snapshot, slot), key) : undefined}
+            className="h-64"
+          />
+        </Board>
+      ))}
 
       <Board
         title="Temperature history"

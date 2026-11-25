@@ -1,13 +1,17 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Chip } from "@/components/base/badges/chip";
+import { statusColor } from "@/components/boards/status-chip";
 import {
   compartmentKey,
   compartmentName,
   dividerPositions,
+  isCompartmentTracked,
   moveDivider,
   type ShelfGrid,
 } from "@/core/domain/shelf-grid";
+import type { ShelfState } from "@/core/domain/telemetry";
 import { cx } from "@/utils/cx";
 
 type Axis = "column" | "row";
@@ -22,20 +26,27 @@ const KEY_STEP = 0.01;
 
 const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
+const STATE_TEXT: Record<ShelfState, string> = { filled: "Filled", empty: "Empty", unknown: "No data" };
+
 /**
  * The shelf drawn as a grid of compartments. Drag the lines between rows or
  * columns to resize them (mouse, touch or pen); focus a line and use the
  * arrow keys for the same with the keyboard. Click a compartment to select it.
- * With no `onChange` the grid is a read-only picture.
+ * With no `onChange` the grid is a read-only picture. With `stateOf`, each
+ * tracked compartment shows its live empty/filled state; ignored compartments
+ * are greyed out and marked "Ignored".
  */
 export function ShelfGridCanvas({
   grid,
   onChange,
   selected,
   onSelect,
+  stateOf,
   className,
 }: {
   grid: ShelfGrid;
+  /** Live state of a compartment by key; omit to hide occupancy. */
+  stateOf?: (key: string) => ShelfState;
   onChange?: (grid: ShelfGrid) => void;
   selected?: CompartmentRef | null;
   onSelect?: (compartment: CompartmentRef) => void;
@@ -148,25 +159,51 @@ export function ShelfGridCanvas({
       >
         {grid.rowHeights.flatMap((_, row) =>
           grid.columnWidths.map((_, column) => {
+            const key = compartmentKey(row, column);
             const name = compartmentName(row, column);
-            const label = grid.labels[compartmentKey(row, column)];
+            const label = grid.labels[key];
             const isSelected = selected?.row === row && selected.column === column;
+            const tracked = isCompartmentTracked(grid, key);
+            const state = stateOf?.(key);
+            const status = tracked ? (state ? STATE_TEXT[state] : null) : "Ignored";
+            const statusChipColor = tracked && state ? statusColor({ kind: "shelf", value: state }) : "gray";
             return (
               <button
                 key={compartmentKey(row, column)}
                 type="button"
                 disabled={!onSelect}
                 aria-pressed={onSelect ? isSelected : undefined}
-                aria-label={`Compartment ${name}${label ? `: ${label}` : ""}`}
+                aria-label={`Compartment ${name}${label ? `: ${label}` : ""}${status ? `, ${status}` : ""}`}
                 onClick={() => onSelect?.({ row, column })}
                 className={cx(
-                  "flex min-h-0 min-w-0 flex-col items-start justify-between gap-1 overflow-hidden bg-background-primary-default p-2 text-start outline-none",
+                  "@container flex min-h-0 min-w-0 flex-col items-start justify-between gap-1 overflow-hidden p-2 text-start outline-none",
+                  tracked ? "bg-background-primary-default" : "bg-background-secondary-default",
                   onSelect && "cursor-pointer hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus-ring",
                   isSelected && "bg-background-tertiary-default ring-2 ring-inset ring-accent-500 hover:bg-background-tertiary-default",
                 )}
               >
-                <span className="text-caption-1-semibold text-text-tertiary">{name}</span>
-                {label && <span className="line-clamp-2 text-body-2-medium text-text-primary">{label}</span>}
+                <span className="flex w-full flex-wrap items-start justify-between gap-1">
+                  <span className="text-caption-1-semibold text-text-tertiary">{name}</span>
+                  {status && (
+                    <>
+                      {/* Wide cells show the word; narrow cells a coloured dot (the word stays in the aria-label). */}
+                      <Chip variant="caption" color={statusChipColor} className="hidden @[6rem]:inline-flex">
+                        {status}
+                      </Chip>
+                      <Chip
+                        aria-hidden
+                        variant="caption"
+                        color={statusChipColor}
+                        className="size-2.5 rounded-full p-0 @[6rem]:hidden"
+                      />
+                    </>
+                  )}
+                </span>
+                {label && (
+                  <span className={cx("line-clamp-2 text-body-2-medium", tracked ? "text-text-primary" : "text-text-tertiary")}>
+                    {label}
+                  </span>
+                )}
               </button>
             );
           }),

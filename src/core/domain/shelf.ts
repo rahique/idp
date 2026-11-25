@@ -1,9 +1,10 @@
-import { createGrid, type ShelfGrid } from "./shelf-grid";
+import { createGrid, trackedCompartmentKeys, type ShelfGrid } from "./shelf-grid";
 
 /**
  * A shelf is a space inside a box where items (e.g. boxes of medicine) are
- * kept. Each shelf has one occupancy sensor on the ESP32 that reports
- * empty/filled; the shelf's position in `Box.shelves` is that sensor's slot.
+ * kept, laid out as a grid of compartments. The shelf's position in
+ * `Box.shelves` is its slot in the device's readings. Which compartments are
+ * watched for empty/filled is set per compartment in `grid.ignored`.
  */
 export interface Shelf {
   id: string;
@@ -13,11 +14,6 @@ export interface Shelf {
   /** How many items fit; null when not set. */
   capacity: number | null;
   notes: string;
-  /**
-   * false = ignore the empty/filled signal: the shelf's status is hidden and
-   * it never raises an alert. Door and temperature are box-level and unaffected.
-   */
-  monitorOccupancy: boolean;
   /** Compartment layout: rows × columns with resizable lines. */
   grid: ShelfGrid;
 }
@@ -35,7 +31,6 @@ export function createDefaultShelf(position = 1): Shelf {
     contents: "",
     capacity: null,
     notes: "",
-    monitorOccupancy: true,
     grid: createGrid(DEFAULT_GRID_ROWS, DEFAULT_GRID_COLUMNS),
   };
 }
@@ -44,4 +39,9 @@ export function createDefaultShelf(position = 1): Shelf {
 export function normalizeShelves(shelves: readonly Shelf[] | undefined): Shelf[] {
   const list = (shelves ?? []).slice(0, MAX_SHELVES_PER_BOX);
   return list.length > 0 ? list : [createDefaultShelf()];
+}
+
+/** False when every compartment's empty/filled signal is ignored. */
+export function isShelfTracked(shelf: Shelf): boolean {
+  return trackedCompartmentKeys(shelf.grid).length > 0;
 }

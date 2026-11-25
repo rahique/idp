@@ -13,6 +13,8 @@ export interface Alert {
   boxId: string;
   /** Set for shelf-level alerts only. */
   shelfId?: string;
+  /** Set when a single compartment raised the alert ("row-column"). */
+  compartmentKey?: string;
   severity: Severity;
   message: string;
   /** Timestamp of the reading that triggered the alert (epoch ms). */

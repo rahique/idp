@@ -273,3 +273,26 @@ timestamp: epoch seconds
 - **Shelf form fields** sit side by side only when the form itself is wide enough (a container query). The fixed layout overflowed the narrow side panel.
 - **Validation state:** required inputs use `validationBehavior="aria"`, so the invalid state comes only from our zod errors. React Aria's own required check kept fixed fields red until the next submit.
 - **Errors clear as soon as the field is edited.**
+
+## D-022: Empty/filled tracking per compartment
+**Date:** 2026-11-25 · **Status:** Accepted · **Supersedes:** the shelf-wide switch in D-016/D-017
+
+**Context:** The user wants to ignore the empty/filled signal of individual compartments, and to change this at any time after the shelf is built.
+
+**Decision:**
+- **Storage:** `ShelfGrid.ignored` lists the compartments whose signal is ignored. Every other compartment is tracked. `Shelf.monitorOccupancy` is removed.
+- **Editing:** a switch in the Shelf Builder's compartment panel ignores or tracks the selected compartment. "Track all" and "Ignore all" set every compartment. The Connect dialog keeps one switch that sets all compartments.
+- **Display:** ignored compartments are greyed out and labelled "Ignored". Tracked ones show their live state. Narrow cells show a coloured dot instead of the word.
+- **Telemetry:**
+  - `ShelfReading` = `{ state, compartments }`. The mapper accepts `compartmentsFilled: { "row-column": bool | null }` (provisional, D-005).
+  - If the device sends per-compartment data, each tracked compartment uses its own reading.
+  - If the device sends only one shelf signal, the tracked compartments share it (`occupancySource`).
+- **Alerts:**
+  - With per-compartment data, there is one "shelf empty" alert per tracked empty compartment ("Main shelf B3 (Milk) is empty").
+  - With one shelf sensor, there is one alert for the shelf, as long as any compartment is tracked. This avoids N duplicate alerts from one sensor.
+  - Ignored compartments never alert. Door and temperature stay box-level.
+- **Summary:** a shelf is empty if any tracked compartment is empty, filled if all are filled, and unknown otherwise. When nothing is tracked, the shelf shows no status.
+
+**Consequences:**
+- **Migration:** shelves saved with `monitorOccupancy: false` are read as "all compartments ignored" (in `parseStoredBox`). No data migration is needed.
+- **Firmware:** per-compartment sensing needs the ESP32 to send `compartmentsFilled`, using the same row-column keys as the Shelf Builder.

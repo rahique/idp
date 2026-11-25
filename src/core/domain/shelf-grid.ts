@@ -8,6 +8,11 @@ export interface ShelfGrid {
   rowHeights: number[];
   /** Optional names, keyed by compartmentKey(row, column). */
   labels: Record<string, string>;
+  /**
+   * Compartments whose empty/filled signal is ignored (no status, no alerts).
+   * Every other compartment is tracked. Sorted, unique keys.
+   */
+  ignored: string[];
 }
 
 export const MIN_TRACKS = 1;
@@ -25,7 +30,7 @@ export function equalTracks(count: number): number[] {
 }
 
 export function createGrid(rows: number, columns: number): ShelfGrid {
-  return { columnWidths: equalTracks(columns), rowHeights: equalTracks(rows), labels: {} };
+  return { columnWidths: equalTracks(columns), rowHeights: equalTracks(rows), labels: {}, ignored: [] };
 }
 
 export const compartmentKey = (row: number, column: number) => `${row}-${column}`;
@@ -43,13 +48,9 @@ export function compartmentName(row: number, column: number): string {
 export function resizeGrid(grid: ShelfGrid, rows: number, columns: number): ShelfGrid {
   const rowHeights = clampCount(rows) === grid.rowHeights.length ? grid.rowHeights : equalTracks(rows);
   const columnWidths = clampCount(columns) === grid.columnWidths.length ? grid.columnWidths : equalTracks(columns);
-  const labels = Object.fromEntries(
-    Object.entries(grid.labels).filter(([key]) => {
-      const [row, column] = key.split("-").map(Number);
-      return row < rowHeights.length && column < columnWidths.length;
-    }),
-  );
-  return { columnWidths, rowHeights, labels };
+  const inside = (key: string) => isInside(key, rowHeights.length, columnWidths.length);
+  const labels = Object.fromEntries(Object.entries(grid.labels).filter(([key]) => inside(key)));
+  return { columnWidths, rowHeights, labels, ignored: grid.ignored.filter(inside) };
 }
 
 /**
@@ -98,4 +99,33 @@ export function setCompartmentLabel(grid: ShelfGrid, row: number, column: number
   if (label.trim()) labels[key] = label.trim();
   else delete labels[key];
   return { ...grid, labels };
+}
+
+/** True when a "row-column" key addresses a compartment inside a rows × columns grid. */
+export function isInside(key: string, rows: number, columns: number): boolean {
+  const match = /^(\d+)-(\d+)$/.exec(key);
+  return match !== null && Number(match[1]) < rows && Number(match[2]) < columns;
+}
+
+export function allCompartmentKeys(grid: ShelfGrid): string[] {
+  return grid.rowHeights.flatMap((_, row) => grid.columnWidths.map((_, column) => compartmentKey(row, column)));
+}
+
+export function isCompartmentTracked(grid: ShelfGrid, key: string): boolean {
+  return !grid.ignored.includes(key);
+}
+
+export function trackedCompartmentKeys(grid: ShelfGrid): string[] {
+  return allCompartmentKeys(grid).filter((key) => isCompartmentTracked(grid, key));
+}
+
+export function setCompartmentTracked(grid: ShelfGrid, row: number, column: number, tracked: boolean): ShelfGrid {
+  const key = compartmentKey(row, column);
+  const rest = grid.ignored.filter((ignoredKey) => ignoredKey !== key);
+  return { ...grid, ignored: tracked ? rest : [...rest, key].sort() };
+}
+
+/** Track or ignore every compartment at once. */
+export function setAllTracked(grid: ShelfGrid, tracked: boolean): ShelfGrid {
+  return { ...grid, ignored: tracked ? [] : allCompartmentKeys(grid).sort() };
 }
