@@ -51,6 +51,7 @@ With no configuration the app runs in **demo mode**, with generated data and a b
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run e2e` | Browser smoke test (needs `npm run build && npx next start -p 3200` running) |
+| `npm run provision` | Issue a box's pairing code; `--write` registers it in Firebase (see the deployment guide) |
 
 ## Project structure
 
@@ -83,14 +84,10 @@ src/
 database.rules.json         Realtime Database security rules (paste into the Firebase console)
 ```
 
-## Firebase setup (when ready)
+## Going live
 
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com). The free Spark plan is enough.
-2. Turn on **Authentication → Email/Password** and create your user.
-3. Turn on **Realtime Database**.
-4. Paste `database.rules.json` into **Rules**. Agree the device auth model with the ESP32 project first, because these rules block unauthenticated device writes.
-5. **Project settings → Your apps → Web**: copy the config into `.env.local`.
-6. For pairing: **Service accounts → Generate new private key**. Base64-encode the file into `FIREBASE_SERVICE_ACCOUNT_BASE64`. Never commit it.
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers setting up the Firebase project, registering boxes and deploying to Vercel.
+- [docs/ESP32-DATA-CONTRACT.md](docs/ESP32-DATA-CONTRACT.md) describes what the ESP32 firmware must write.
 
 ## Roadmap
 
@@ -103,7 +100,7 @@ database.rules.json         Realtime Database security rules (paste into the Fir
 - [x] **Phase 5: Devices.** Device list, connection status, unpairing (provisioning script: Phase 7)
 - [x] **Phase 6: Alerts.** Active alerts, event history table with ranges and box filter
 - [x] **Phase 7a: Settings and polish.** °C/°F, alert categories, theme, phone navigation, error pages
-- [ ] **Phase 7b: Deployment.** Device provisioning script, security headers, deployment guide
+- [x] **Phase 7b: Deployment.** Device provisioning script, security headers, deployment guide
 
 ## Contributing
 

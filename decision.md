@@ -335,3 +335,19 @@ timestamp: epoch seconds
 - **Phone menu:** below `lg` the sidebar is hidden, and a top bar with a menu button opens the same sidebar in Board UI's Drawer.
 - **Error page:** `(dashboard)/error.tsx` shows a "Try again" message inside the app frame, using Next 16's `retry()`.
 - **Not-found page:** `app/not-found.tsx` handles unknown addresses.
+
+## D-026: Device provisioning, security headers and dependency override
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- **Provisioning script:** `scripts/provision-device.mjs` (`npm run provision`) issues a box's pairing code.
+  - Secrets use an alphabet without 0/O/1/I, so they're easy to read off a label.
+  - It stores only the SHA-256 hash at `deviceClaims/{deviceId}`, optionally with the ESP32's Firebase Auth UID (`deviceUid`), which the rules use for device writes.
+  - It's a dry run unless `--write` is given.
+  - A unit test checks that its codes and hashes match what the app parses and verifies.
+- **Security headers on every response:** `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a restrictive Permissions-Policy. The `X-Powered-By` header is removed.
+  - There's no full Content-Security-Policy yet, because a wrong policy would silently block Firebase's connections. Add one after the first real deployment.
+- **Dependency override:** `npm audit` flagged 4 high-severity issues in `@grpc/grpc-js`, which Firebase's Firestore modules pull in. The app doesn't use them, and npm's suggested fix was a downgrade to firebase 9. Instead, an npm override pins `@grpc/grpc-js` to ^1.13.6 (patched). The audit now reports 0 issues.
+- **Deployment docs:** `docs/DEPLOYMENT.md` (Firebase → local → provisioning → Vercel, with a check after each step) and `docs/ESP32-DATA-CONTRACT.md` (what the firmware must write).
+
+**Consequences:** the Firebase steps are documented and the code is written for them, but they could not be run during development because no Firebase project exists yet. The guide lists a check for every step.
