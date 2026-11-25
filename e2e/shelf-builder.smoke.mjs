@@ -133,10 +133,29 @@ await step("move a row line with the keyboard", async () => {
   expect((await valueNow(line)) === before + 10, "row line did not move 10% with Shift+ArrowDown");
 });
 
+// "Compartment A1" must not also match "Compartment A10": the name has to end there or be followed by ":" or ",".
+const compartment = (scope, name) => scope.getByRole("button", { name: new RegExp(`^Compartment ${name}(?=$|[:,])`) });
+const cellIsIgnored = async (name) => /, Ignored$/.test(await compartment(editor(), name).getAttribute("aria-label"));
+
 await step("name a compartment", async () => {
-  await editor().getByRole("button", { name: "Compartment B3" }).click();
+  await compartment(editor(), "B3").click();
   await editor().getByLabel("Name", { exact: true }).fill("Milk");
-  await editor().getByRole("button", { name: "Compartment B3: Milk" }).waitFor();
+  await compartment(editor(), "B3: Milk").waitFor();
+});
+
+await step("every compartment shows its live empty/filled state", async () => {
+  const labels = await editor().getByRole("button", { name: /^Compartment / }).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  expect(labels.length === 8, `expected 8 compartments, got ${labels.length}`);
+  expect(labels.every((l) => /, (Filled|Empty)$/.test(l)), `missing live state: ${labels.join(" | ")}`);
+});
+
+await step("ignore a single compartment's empty/filled signal", async () => {
+  await compartment(editor(), "A1").click();
+  await editor().getByRole("switch", { name: "Track empty / filled for A1" }).click({ force: true });
+  expect(await cellIsIgnored("A1"), "A1 not shown as Ignored");
+  expect(!(await cellIsIgnored("A2")), "A2 should still be tracked");
+  await editor().getByText("8 compartments, 7 tracked").waitFor();
+  await editor().getByText("Ignored: no status and no alerts for this compartment.").waitFor();
 });
 
 await step("shelf details: capacity 0 is reported, not silently changed", async () => {
@@ -146,7 +165,6 @@ await step("shelf details: capacity 0 is reported, not silently changed", async 
   await editor().getByRole("textbox", { name: "Capacity" }).fill("24");
   await editor().getByLabel("What's stored").fill("Yoghurt");
   await editor().getByLabel("Notes").fill("Check dates on Mondays");
-  await editor().getByRole("switch", { name: "Track empty / filled" }).click({ force: true });
 });
 
 await step("switching boxes is blocked while there are unsaved changes", async () => {
@@ -159,18 +177,41 @@ await step("save the shelf", async () => {
   await editor().getByRole("button", { name: "Save shelf" }).click();
   await page.getByText("Shelf saved").waitFor();
   await editor().getByText("All changes saved.").waitFor();
-  await editor().getByText("Top shelf: signal ignored").waitFor();
+  await page.getByText(/^Top shelf: (Filled|\d+ empty|No data)$/).first().waitFor();
 });
 
 await step("discard throws away unsaved edits", async () => {
   await editor().getByRole("textbox", { name: "Columns" }).fill("6");
   await editor().getByLabel("Shelf name").click(); // commit the number field
-  await editor().getByText("12 compartments").waitFor();
+  await editor().getByText("12 compartments", { exact: false }).waitFor();
   await editor().getByRole("button", { name: "Discard" }).click();
-  await editor().getByText("8 compartments").waitFor();
+  await editor().getByText("8 compartments, 7 tracked").waitFor();
 });
 
-await step("ignored shelf shows no status on the overview; door and temperature still shown", async () => {
+await step("layout, sizes, names and ignored compartments persist across a reload", async () => {
+  await page.goto(`${BASE_URL}/shelves`);
+  await chooseBox("Food Storage");
+  await compartment(editor(), "B3: Milk").waitFor();
+  expect(await cellIsIgnored("A1"), "A1 should still be ignored after reload");
+  const column = await valueNow(separator("column", 0));
+  expect(column > 30, `column size not kept (line at ${column}%)`);
+  await expectValue(editor().getByLabel("Notes"), "Check dates on Mondays");
+});
+
+await step("partly tracked shelf still shows a status on the overview", async () => {
+  await page.goto(BASE_URL);
+  const card = page.getByRole("link").filter({ hasText: "Food Storage" });
+  await card.getByText(/^Top shelf: /).waitFor();
+});
+
+await step("Ignore all hides the shelf status; door and temperature still shown", async () => {
+  await page.goto(`${BASE_URL}/shelves`);
+  await chooseBox("Food Storage");
+  await editor().getByRole("button", { name: "Ignore all" }).click();
+  await editor().getByText("8 compartments, 0 tracked").waitFor();
+  await editor().getByRole("button", { name: "Save shelf" }).click();
+  await editor().getByText("All changes saved.").waitFor();
+  await editor().getByText("Top shelf: all compartments ignored").waitFor();
   await page.goto(BASE_URL);
   const card = page.getByRole("link").filter({ hasText: "Food Storage" });
   await card.waitFor();
@@ -179,13 +220,13 @@ await step("ignored shelf shows no status on the overview; door and temperature 
   await card.getByText(/Normal|Too warm|Too cold/).waitFor();
 });
 
-await step("layout, sizes and names persist across a reload", async () => {
+await step("Track all brings every compartment back", async () => {
   await page.goto(`${BASE_URL}/shelves`);
   await chooseBox("Food Storage");
-  await editor().getByRole("button", { name: "Compartment B3: Milk" }).waitFor();
-  const column = await valueNow(separator("column", 0));
-  expect(column > 30, `column size not kept (line at ${column}%)`);
-  await expectValue(editor().getByLabel("Notes"), "Check dates on Mondays");
+  await editor().getByRole("button", { name: "Track all" }).click();
+  await editor().getByText("8 compartments, 8 tracked").waitFor();
+  await editor().getByRole("button", { name: "Save shelf" }).click();
+  await editor().getByText("All changes saved.").waitFor();
 });
 
 await step("box page: edit thresholds with validation", async () => {
@@ -199,7 +240,8 @@ await step("box page: edit thresholds with validation", async () => {
   await dialog().getByRole("button", { name: "Save changes" }).click();
   await dialog().waitFor({ state: "detached" });
   await page.getByText("Range 10.0°C to 14.0°C").waitFor();
-  await page.getByRole("button", { name: "Compartment B3: Milk" }).waitFor(); // read-only shelf picture
+  await compartment(page, "B3: Milk").waitFor(); // shelf layout with live states
+  expect(/, (Filled|Empty)$/.test(await compartment(page, "B3: Milk").getAttribute("aria-label")), "box page layout lacks live state");
   await page.locator(".recharts-line").first().waitFor();
   await page.screenshot({ path: `${SHOTS}box-detail.png`, fullPage: true });
 });
