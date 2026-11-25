@@ -16,7 +16,7 @@ import type { AlertContext, AlertRule } from "./alert-rule";
  * warning flag says so. The device may have thresholds of its own.
  */
 export class TemperatureHighRule implements AlertRule {
-  evaluate({ box, snapshot }: AlertContext): Alert[] {
+  evaluate({ box, snapshot, unit }: AlertContext): Alert[] {
     const breached =
       evaluateTemperature(snapshot.temperatureC, box.thresholds) === "too-high" ||
       snapshot.deviceWarning === "too-high";
@@ -26,7 +26,7 @@ export class TemperatureHighRule implements AlertRule {
         type: "temperature-high",
         boxId: box.id,
         severity: "critical",
-        message: `${box.name} is too warm (${formatTemperature(snapshot.temperatureC)}, max ${formatTemperature(box.thresholds.maxC)})`,
+        message: `${box.name} is too warm (${formatTemperature(snapshot.temperatureC, unit)}, max ${formatTemperature(box.thresholds.maxC, unit)})`,
         triggeredAt: snapshot.recordedAt,
       },
     ];
@@ -34,7 +34,7 @@ export class TemperatureHighRule implements AlertRule {
 }
 
 export class TemperatureLowRule implements AlertRule {
-  evaluate({ box, snapshot }: AlertContext): Alert[] {
+  evaluate({ box, snapshot, unit }: AlertContext): Alert[] {
     const breached =
       evaluateTemperature(snapshot.temperatureC, box.thresholds) === "too-low" ||
       snapshot.deviceWarning === "too-low";
@@ -44,7 +44,7 @@ export class TemperatureLowRule implements AlertRule {
         type: "temperature-low",
         boxId: box.id,
         severity: "warning",
-        message: `${box.name} is too cold (${formatTemperature(snapshot.temperatureC)}, min ${formatTemperature(box.thresholds.minC)})`,
+        message: `${box.name} is too cold (${formatTemperature(snapshot.temperatureC, unit)}, min ${formatTemperature(box.thresholds.minC, unit)})`,
         triggeredAt: snapshot.recordedAt,
       },
     ];

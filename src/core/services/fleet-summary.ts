@@ -3,6 +3,7 @@ import type { Alert } from "../domain/alert";
 import type { Box } from "../domain/box";
 import type { TelemetrySnapshot } from "../domain/telemetry";
 import { evaluateConnection } from "./connection-status";
+import type { TemperatureUnit } from "./units";
 
 export interface FleetSummary {
   total: number;
@@ -21,6 +22,7 @@ export function summarizeFleet(
   latest: ReadonlyMap<string, TelemetrySnapshot | null>,
   engine: AlertEngine,
   now: number,
+  unit: TemperatureUnit = "C",
 ): FleetSummary {
   let online = 0;
   let openDoors = 0;
@@ -36,7 +38,7 @@ export function summarizeFleet(
       if (snapshot.temperatureC !== null) temperatures.push(snapshot.temperatureC);
     }
     if (snapshot.door === "open") openDoors += 1;
-    alerts.push(...engine.evaluate({ box, snapshot, now }));
+    alerts.push(...engine.evaluate({ box, snapshot, now, unit }));
   }
 
   return {
