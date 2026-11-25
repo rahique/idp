@@ -1,3 +1,5 @@
+import type { Shelf } from "./shelf";
+
 /**
  * Pairing code printed on (or shown by) each box, e.g. "FRIDGE-A1B2-7K9P2Q".
  *
@@ -17,4 +19,10 @@ export function parsePairingCode(input: string): PairingCode | null {
   const match = PAIRING_CODE_PATTERN.exec(normalized);
   if (!match) return null;
   return { deviceId: match[1], secret: match[2] };
+}
+
+/** What the user sets up while connecting a box. */
+export interface BoxSetup {
+  name: string;
+  shelves?: Shelf[];
 }

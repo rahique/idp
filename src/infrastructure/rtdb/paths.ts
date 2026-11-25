@@ -9,7 +9,7 @@
  *   devices/{deviceId}/readings/{pushId}   ← ESP32 appends history
  *   deviceClaims/{deviceId}                ← pairing secret hash + owner (server only)
  *   users/{uid}/boxes/{boxId}              ← box configuration (dashboard)
- *   users/{uid}/layout                     ← dashboard layout (dashboard)
+ *   rateLimits/{key}                       ← attempt counters (server only)
  */
 export const rtdbPaths = {
   latest: (deviceId: string) => `devices/${deviceId}/latest`,
@@ -17,7 +17,8 @@ export const rtdbPaths = {
   claim: (deviceId: string) => `deviceClaims/${deviceId}`,
   boxes: (uid: string) => `users/${uid}/boxes`,
   box: (uid: string, boxId: string) => `users/${uid}/boxes/${boxId}`,
-  layout: (uid: string) => `users/${uid}/layout`,
+  /** Keys may not contain . # $ [ ] / in the Realtime Database. */
+  rateLimit: (key: string) => `rateLimits/${key.replace(/[.#$[\]/]/g, "_")}`,
 } as const;
 
 /** Child key in a reading that holds its timestamp, used for range queries. */

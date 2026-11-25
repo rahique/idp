@@ -11,8 +11,8 @@ export interface AlertContext {
 /**
  * One alert condition. Each rule has a single job (Single Responsibility), and
  * new conditions are added by writing a new rule, not by editing the engine
- * (Open/Closed).
+ * (Open/Closed). A rule may raise several alerts (e.g. one per shelf).
  */
 export interface AlertRule {
-  evaluate(context: AlertContext): Alert | null;
+  evaluate(context: AlertContext): Alert[];
 }

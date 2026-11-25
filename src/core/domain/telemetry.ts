@@ -19,10 +19,15 @@ export interface TelemetrySnapshot {
   /** Temperature in degrees Celsius; `null` when the sensor reported nothing. */
   temperatureC: number | null;
   door: DoorState;
-  shelf: ShelfState;
+  /** Occupancy per shelf sensor slot (index 0 = first shelf). */
+  shelves: ShelfState[];
   deviceWarning: DeviceTemperatureWarning;
   /** When the sensor took the reading (epoch milliseconds). */
   recordedAt: number;
+}
+
+export function shelfStateAt(snapshot: TelemetrySnapshot | null, slot: number): ShelfState {
+  return snapshot?.shelves[slot] ?? "unknown";
 }
 
 export type TimeRangePreset = "1h" | "24h" | "7d" | "30d";

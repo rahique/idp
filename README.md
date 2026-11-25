@@ -8,6 +8,11 @@ A web dashboard for ESP32-monitored boxes (fridges, storage containers). Each bo
 
 The data is live and viewable from anywhere.
 
+**Boxes and shelves:**
+- A **box** is a fridge with an ESP32, connected to your account with the code on its label. Door and temperature alerts apply to the box.
+- A **shelf** is a space inside the box for items. You describe what it holds and how many items fit.
+- Its empty/filled sensor can be switched off per shelf.
+
 The ESP32 firmware is a **separate project**. It writes to the Firebase Realtime Database, and this app reads from it.
 
 ## Stack
@@ -44,6 +49,7 @@ With no configuration the app runs in **demo mode**, with generated data and a b
 | `npm test` | Unit tests |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
+| `npm run e2e` | Browser smoke test (needs `npm run build && npx next start -p 3200` running) |
 
 ## Project structure
 
@@ -51,8 +57,8 @@ With no configuration the app runs in **demo mode**, with generated data and a b
 src/
   app/                      Routes only: thin pages that render feature components
     (auth)/login/           Sign-in
-    (dashboard)/            Overview, boxes, boxes/[boxId], devices, alerts, settings
-    api/                    Route Handlers: /api/health, /api/boxes/pair
+    (dashboard)/            Overview, shelves (Shelf Builder), boxes/[boxId], devices, alerts, settings
+    api/                    Route Handlers: /api/health, /api/boxes/pair, /api/boxes/[boxId]
   core/                     Domain layer: pure TypeScript, no framework imports
     domain/                 Box, telemetry, alert, status and pairing types
     ports/                  Interfaces the app depends on (repositories, registry, hasher)
@@ -65,7 +71,7 @@ src/
   providers/                Client composition root + React context providers
   server/                   Server composition root, auth check, HTTP error mapping
   features/                 Feature modules: components, hooks and schemas per feature
-    auth/  boxes/  monitoring/  dashboard/  devices/  alerts/  settings/
+    auth/  boxes/  shelves/  monitoring/  dashboard/  devices/  alerts/  settings/
   components/
     base/ application/ foundations/   Board UI source (vendored)
     layout/ boards/ charts/           App-wide presentational components
@@ -88,7 +94,7 @@ database.rules.json         Realtime Database security rules (paste into the Fir
 ## Roadmap
 
 - [x] **Phase 1: Foundation.** Project setup, Board UI, domain layer, RTDB and mock adapters, app shell, overview and box detail pages, tests
-- [ ] **Phase 2: Box Builder.** Pairing form, edit/delete box, thresholds, drag-and-drop layout, rate limiting on pairing
+- [x] **Phase 2: Shelf Builder.** Connect boxes by code with their shelf, edit shelves (contents, capacity, notes, ignore empty/filled signal), box settings and removal, rate-limited pairing
 - [ ] **Phase 3: Dashboard.** Stat boards, widgets, responsive polish
 - [ ] **Phase 4: Real data.** Connect to Firebase and confirm the ESP32 data format (decision D-005)
 - [ ] **Phase 5: Devices.** Device list, provisioning script, unpairing

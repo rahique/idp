@@ -220,6 +220,7 @@ export function DashboardSidebar({
   items = DASHBOARD_NAV,
   flat = false,
   showTemplateExtras = true,
+  header,
   className,
 }: {
   /** Rendered inside the mobile drawer: always expanded, close button instead of collapse. */
@@ -241,6 +242,8 @@ export function DashboardSidebar({
   flat?: boolean;
   /** Project change: hides the template's Support / Settings rows and team card. */
   showTemplateExtras?: boolean;
+  /** Project change: replaces the template's demo user menu at the top. */
+  header?: ReactNode;
   className?: string;
 } = {}) {
   const localize = useTemplateCopy();
@@ -351,7 +354,7 @@ export function DashboardSidebar({
                 : "max-w-[206px] scale-100 opacity-100",
             )}
           >
-            <DashboardUserMenu
+            {header ?? <DashboardUserMenu
               collapsed={collapsed}
               suppressHover={suppressUserHover}
               onHoverSuppressionEnd={() => setSuppressUserHover(false)}
@@ -360,7 +363,7 @@ export function DashboardSidebar({
                   ? "bg-background-tertiary-default dark:bg-background-secondary-default"
                   : undefined
               }
-            />
+            />}
           </div>
           {mobile && flat ? (
             <div

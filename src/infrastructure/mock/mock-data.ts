@@ -3,6 +3,7 @@
  * Never imported by the Firebase code path.
  */
 import { DEFAULT_THRESHOLDS, type Box } from "@/core/domain/box";
+import { createDefaultShelf } from "@/core/domain/shelf";
 import type { TelemetrySnapshot } from "@/core/domain/telemetry";
 
 export const MOCK_BOXES: Box[] = [
@@ -13,6 +14,7 @@ export const MOCK_BOXES: Box[] = [
     location: "Lab 2.14",
     deviceId: "FRIDGE-A1B2",
     thresholds: DEFAULT_THRESHOLDS,
+    shelves: [{ ...createDefaultShelf(), name: "Main shelf", contents: "Insulin pens", capacity: 12 }],
     createdAt: Date.UTC(2026, 10, 1),
   },
 ];
@@ -30,7 +32,7 @@ export function mockSnapshotAt(boxId: string, at: number): TelemetrySnapshot {
     boxId,
     temperatureC: Math.round((base + excursion) * 10) / 10,
     door: doorOpen ? "open" : "closed",
-    shelf: shelfFilled ? "filled" : "empty",
+    shelves: [shelfFilled ? "filled" : "empty"],
     deviceWarning: "none",
     recordedAt: at,
   };

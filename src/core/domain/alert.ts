@@ -11,6 +11,8 @@ export type AlertType =
 export interface Alert {
   type: AlertType;
   boxId: string;
+  /** Set for shelf-level alerts only. */
+  shelfId?: string;
   severity: Severity;
   message: string;
   /** Timestamp of the reading that triggered the alert (epoch ms). */

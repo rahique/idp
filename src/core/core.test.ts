@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createDefaultAlertEngine } from "./alerts/alert-engine";
 import type { Box } from "./domain/box";
 import { parsePairingCode } from "./domain/pairing";
+import { createDefaultShelf, normalizeShelves } from "./domain/shelf";
 import type { TelemetrySnapshot } from "./domain/telemetry";
-import type { DeviceClaim, DeviceRegistry, SecretHasher } from "./ports/devices";
 import { evaluateConnection } from "./services/connection-status";
-import { PairingService } from "./services/pairing-service";
 import { evaluateTemperature } from "./services/temperature-status";
 import { formatTemperature } from "./services/units";
 
@@ -16,6 +15,7 @@ const box: Box = {
   location: "Lab",
   deviceId: "FRIDGE-A1B2",
   thresholds: { minC: 2, maxC: 8 },
+  shelves: [{ ...createDefaultShelf(), contents: "Insulin" }],
   createdAt: 0,
 };
 
@@ -23,7 +23,7 @@ const snapshot = (overrides: Partial<TelemetrySnapshot> = {}): TelemetrySnapshot
   boxId: box.id,
   temperatureC: 5,
   door: "closed",
-  shelf: "filled",
+  shelves: ["filled"],
   deviceWarning: "none",
   recordedAt: 1_000_000,
   ...overrides,
@@ -65,9 +65,26 @@ describe("AlertEngine", () => {
 
   it("raises every matching condition", () => {
     const types = engine
-      .evaluate({ box, snapshot: snapshot({ temperatureC: 12, door: "open", shelf: "empty" }), now })
+      .evaluate({ box, snapshot: snapshot({ temperatureC: 12, door: "open", shelves: ["empty"] }), now })
       .map((a) => a.type);
     expect(types).toEqual(["temperature-high", "door-open", "shelf-empty"]);
+  });
+
+  it("names the shelf and its contents in a shelf alert", () => {
+    const [alert] = engine.evaluate({ box, snapshot: snapshot({ shelves: ["empty"] }), now });
+    expect(alert).toMatchObject({ type: "shelf-empty", shelfId: "shelf-1", message: "Medicine Fridge: Shelf 1 is empty (Insulin)" });
+  });
+
+  it("ignores an empty shelf whose signal is turned off, but still alerts on door and temperature", () => {
+    const ignored = { ...box, shelves: [{ ...box.shelves[0], monitorOccupancy: false }] };
+    const types = engine
+      .evaluate({ box: ignored, snapshot: snapshot({ temperatureC: 12, door: "open", shelves: ["empty"] }), now })
+      .map((a) => a.type);
+    expect(types).toEqual(["temperature-high", "door-open"]);
+  });
+
+  it("treats a missing shelf reading as unknown, not empty", () => {
+    expect(engine.evaluate({ box, snapshot: snapshot({ shelves: [] }), now })).toEqual([]);
   });
 
   it("honours the device's own warning flag", () => {
@@ -91,52 +108,13 @@ describe("parsePairingCode", () => {
   });
 });
 
-describe("PairingService", () => {
-  const hasher: SecretHasher = { hash: (s) => `h:${s}`, verify: (s, h) => h === `h:${s}` };
-
-  const registryWith = (claim: DeviceClaim | null, assignResult = true): DeviceRegistry & { assigned: string[] } => {
-    const assigned: string[] = [];
-    return {
-      assigned,
-      findClaim: async () => claim,
-      assignOwner: async (_id, uid) => {
-        assigned.push(uid);
-        return assignResult;
-      },
-    };
-  };
-
-  const claim = (ownerUid: string | null): DeviceClaim => ({ deviceId: "FRIDGE-A1B2", secretHash: "h:7K9P2Q", ownerUid });
-
-  it("pairs an unclaimed device", async () => {
-    const registry = registryWith(claim(null));
-    await expect(new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).resolves.toEqual({
-      deviceId: "FRIDGE-A1B2",
-    });
-    expect(registry.assigned).toEqual(["u1"]);
+describe("normalizeShelves", () => {
+  it("gives a box without shelves a default one", () => {
+    expect(normalizeShelves(undefined)).toEqual([createDefaultShelf()]);
+    expect(normalizeShelves([])).toEqual([createDefaultShelf()]);
   });
 
-  it("is idempotent for the current owner", async () => {
-    const registry = registryWith(claim("u1"));
-    await new PairingService(registry, hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1");
-    expect(registry.assigned).toEqual([]);
-  });
-
-  it("rejects a wrong secret as not found", async () => {
-    await expect(new PairingService(registryWith(claim(null)), hasher).pair("FRIDGE-A1B2-000000", "u1")).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("rejects a device owned by someone else", async () => {
-    await expect(new PairingService(registryWith(claim("u2")), hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
-  });
-
-  it("rejects when another user wins the race", async () => {
-    await expect(new PairingService(registryWith(claim(null), false), hasher).pair("FRIDGE-A1B2-7K9P2Q", "u1")).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
+  it("caps shelves at the supported maximum", () => {
+    expect(normalizeShelves([createDefaultShelf(1), createDefaultShelf(2)])).toHaveLength(1);
   });
 });

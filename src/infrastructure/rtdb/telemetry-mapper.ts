@@ -1,17 +1,19 @@
 import { z } from "zod";
-import type { DeviceTemperatureWarning, TelemetrySnapshot } from "@/core/domain/telemetry";
+import type { DeviceTemperatureWarning, ShelfState, TelemetrySnapshot } from "@/core/domain/telemetry";
 import { fromRawTimestamp } from "./paths";
 
 /**
  * Adapter between the ESP32's raw payload and the domain model.
  *
- * PROVISIONAL field names. Expected payload today:
+ * PROVISIONAL field names. Expected payload today (one shelf sensor):
  *   { temperature: 4.2, doorOpen: false, shelfFilled: true, tempWarning: "none", timestamp: 1795600000 }
+ * Multi-shelf firmware may send `shelvesFilled: [true, false]` instead (slot order).
  */
 const rawTelemetrySchema = z.object({
   temperature: z.number().nullable().optional(),
   doorOpen: z.boolean().optional(),
   shelfFilled: z.boolean().optional(),
+  shelvesFilled: z.array(z.boolean().nullable()).optional(),
   tempWarning: z.enum(["low", "high", "none"]).optional(),
   timestamp: z.number(),
 });
@@ -31,7 +33,9 @@ export function mapRawTelemetry(boxId: string, raw: unknown): TelemetrySnapshot 
     boxId,
     temperatureC: data.temperature ?? null,
     door: data.doorOpen === undefined ? "unknown" : data.doorOpen ? "open" : "closed",
-    shelf: data.shelfFilled === undefined ? "unknown" : data.shelfFilled ? "filled" : "empty",
+    shelves: (data.shelvesFilled ?? (data.shelfFilled === undefined ? [] : [data.shelfFilled])).map(
+      (filled): ShelfState => (filled === null ? "unknown" : filled ? "filled" : "empty"),
+    ),
     deviceWarning: data.tempWarning ? WARNING_MAP[data.tempWarning] : "none",
     recordedAt: fromRawTimestamp(data.timestamp),
   };

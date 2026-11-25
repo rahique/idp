@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { BoxBuilder } from "@/features/boxes/components/box-builder";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Box Builder" };
-
-export default function BoxBuilderPage() {
-  return <BoxBuilder />;
+/** Boxes are managed from the Shelf Builder; individual boxes live at /boxes/[boxId]. */
+export default function BoxesPage() {
+  redirect("/shelves");
 }

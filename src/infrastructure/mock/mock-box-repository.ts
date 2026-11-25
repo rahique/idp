@@ -1,12 +1,19 @@
 import type { Box } from "@/core/domain/box";
 import type { BoxRepository } from "@/core/ports/boxes";
 import type { Observer, Unsubscribe } from "@/core/ports/telemetry";
+import { parseStoredBox } from "../serialization/box-schema";
 import { MOCK_BOXES } from "./mock-data";
 
-/** DEVELOPMENT ONLY. In-memory boxes; changes last until the page reloads. */
+/**
+ * DEVELOPMENT ONLY. Boxes are kept in this browser's localStorage, seeded with
+ * the demo box the first time. Storage is touched only on the client (in
+ * subscribe/save), never during server rendering.
+ */
 export class MockBoxRepository implements BoxRepository {
-  private boxes = new Map<string, Box>(MOCK_BOXES.map((box) => [box.id, box]));
+  private boxes: Map<string, Box> | null = null;
   private observers = new Set<Observer<Box[]>>();
+
+  constructor(private readonly storageKey: string) {}
 
   subscribeBoxes(observer: Observer<Box[]>): Unsubscribe {
     this.observers.add(observer);
@@ -15,21 +22,46 @@ export class MockBoxRepository implements BoxRepository {
   }
 
   async saveBox(box: Box): Promise<void> {
-    this.boxes.set(box.id, box);
-    this.notify();
+    this.store().set(box.id, box);
+    this.persistAndNotify();
   }
 
   async deleteBox(boxId: string): Promise<void> {
-    this.boxes.delete(boxId);
-    this.notify();
+    this.store().delete(boxId);
+    this.persistAndNotify();
+  }
+
+  private store(): Map<string, Box> {
+    if (!this.boxes) {
+      const loaded = this.load() ?? MOCK_BOXES;
+      this.boxes = new Map(loaded.map((box) => [box.id, box]));
+    }
+    return this.boxes;
+  }
+
+  private load(): Box[] | null {
+    try {
+      const raw = window.localStorage.getItem(this.storageKey);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return null;
+      return parsed.map(parseStoredBox).filter((box): box is Box => box !== null);
+    } catch {
+      return null;
+    }
   }
 
   private snapshot(): Box[] {
-    return [...this.boxes.values()].sort((a, b) => a.createdAt - b.createdAt);
+    return [...this.store().values()].sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  private notify() {
+  private persistAndNotify() {
     const boxes = this.snapshot();
+    try {
+      window.localStorage.setItem(this.storageKey, JSON.stringify(boxes));
+    } catch {
+      // Storage full or blocked: changes still apply for this session.
+    }
     this.observers.forEach((observer) => observer.next(boxes));
   }
 }

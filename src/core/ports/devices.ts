@@ -14,6 +14,8 @@ export interface DeviceRegistry {
    * device first.
    */
   assignOwner(deviceId: string, ownerUid: string): Promise<boolean>;
+  /** Clears the owner if it is still `ownerUid`. */
+  releaseOwner(deviceId: string, ownerUid: string): Promise<void>;
 }
 
 export interface SecretHasher {
