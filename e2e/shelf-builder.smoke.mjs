@@ -229,6 +229,55 @@ await step("Track all brings every compartment back", async () => {
   await editor().getByText("All changes saved.").waitFor();
 });
 
+await step("overview shows fleet statistics and active alerts", async () => {
+  await page.goto(BASE_URL);
+  const stat = (label) => page.locator("section").filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+  await stat("Boxes").getByText("2", { exact: true }).waitFor();
+  await stat("Online").getByText("2", { exact: true }).waitFor();
+  await stat("Offline").getByText("0", { exact: true }).waitFor();
+  await stat("Average temp.").getByText(/°C$/).waitFor();
+  await page.getByRole("heading", { name: "Active alerts" }).waitFor();
+  await page.screenshot({ path: `${SHOTS}overview-stats.png`, fullPage: true });
+});
+
+await step("alerts page lists active alerts and an event history table", async () => {
+  await page.goto(`${BASE_URL}/alerts`);
+  await page.getByRole("heading", { name: /^Active now \(\d+\)$/ }).waitFor();
+  const table = page.getByRole("grid", { name: "Event history" });
+  await table.waitFor();
+  const rows = await table.getByRole("row").count();
+  expect(rows > 1, "event history has no rows for the last 24 hours");
+  await page.getByText(/^\d+ events?\./).waitFor();
+  const gapRows = await table.getByText(/^No data for/).count();
+  expect(gapRows === 0, `${gapRows} false "no data" events from evenly spaced demo readings`);
+  await page.screenshot({ path: `${SHOTS}alerts.png`, fullPage: true });
+});
+
+await step("event history follows the time range and box filter", async () => {
+  const countText = async () => (await page.getByText(/^\d+ events?\./).textContent()).match(/^\d+/)[0];
+  const day = Number(await countText());
+  await page.getByRole("radio", { name: "7 days" }).click().catch(() => page.getByText("7 days", { exact: true }).click());
+  await page.waitForFunction((previous) => {
+    const el = [...document.querySelectorAll("p")].find((p) => /^\d+ events?\./.test(p.textContent ?? ""));
+    return el && Number(el.textContent.match(/^\d+/)[0]) !== previous;
+  }, day);
+  await page.getByRole("button", { name: /All boxes/ }).click();
+  await page.getByRole("option", { name: "Food Storage" }).click();
+  await page.waitForFunction(() => {
+    const cells = [...document.querySelectorAll('[role="grid"] [role="row"] [role="gridcell"]:nth-child(2)')];
+    return cells.length > 0 && cells.every((cell) => cell.textContent === "Food Storage");
+  });
+});
+
+await step("devices page lists both devices with connection status", async () => {
+  await page.goto(`${BASE_URL}/devices`);
+  const table = page.getByRole("grid", { name: "Devices" });
+  await table.getByText("FRIDGE-A1B2").waitFor();
+  await table.getByText("FRIDGE-C3D4").waitFor();
+  expect((await table.getByText("Online").count()) === 2, "expected both devices online");
+  await page.screenshot({ path: `${SHOTS}devices.png`, fullPage: true });
+});
+
 await step("box page: edit thresholds with validation", async () => {
   await page.goto(`${BASE_URL}/boxes/FRIDGE-C3D4`);
   await page.getByRole("button", { name: "Edit box" }).click();

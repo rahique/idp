@@ -296,3 +296,19 @@ timestamp: epoch seconds
 **Consequences:**
 - **Migration:** shelves saved with `monitorOccupancy: false` are read as "all compartments ignored" (in `parseStoredBox`). No data migration is needed.
 - **Firmware:** per-compartment sensing needs the ESP32 to send `compartmentsFilled`, using the same row-column keys as the Shelf Builder.
+
+## D-023: Overview statistics, alerts and events computed from readings
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** The ESP32 only writes readings. Nothing writes alert or event records, and with no backend job running on a schedule, nothing could.
+
+**Decision:**
+- **Overview statistics and active alerts:** `summarizeFleet` computes them from each box's latest reading, using the same `AlertEngine` as everywhere else.
+- **Event history:** `deriveEvents` computes it in the browser from a box's reading history for the chosen range. Events are door opened/closed, temperature leaving or returning to range, tracked compartments emptying or refilling (one shelf event with a single sensor), and data gaps.
+- **Gap detection:** a gap counts only if it is longer than both 2 minutes and 3× the history's median spacing. A fixed limit produced a false "no data" event between every reading of a downsampled 24-hour history, or of a device that reports every few minutes.
+- **Timestamps:** events use the sensor's own timestamps, so readings uploaded late appear at the time they were taken.
+
+**Consequences:**
+- There's no event storage, and no offline/online notification while nobody has the dashboard open. Pushing notifications would need a scheduled server job, which is out of scope for now.
+- Long ranges are only as detailed as the readings the query returns.
+- Firmware fields the dashboard doesn't have yet aren't shown: firmware version and the count of readings waiting to sync. They will be added when the ESP32 data format is known (D-005).

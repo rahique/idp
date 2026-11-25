@@ -4,6 +4,16 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-25
+
+### Added
+- Overview statistics: boxes, online, offline, average temperature (online boxes), open doors and alerts now, plus an "Active alerts" panel.
+- **Alerts & events** page: everything needing attention now, and an event history table (door, temperature, compartment and data-gap events) for 1 hour to 30 days, filterable by box, with pagination.
+- **Devices** page: each ESP32 with its box, connection status, last reading and Unpair.
+
+### Fixed
+- Event history no longer reports a false "no data" gap between evenly spaced readings.
+
 ## [0.4.0] - 2026-11-25
 
 ### Added

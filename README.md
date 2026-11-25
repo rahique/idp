@@ -98,10 +98,10 @@ database.rules.json         Realtime Database security rules (paste into the Fir
 - [x] **Phase 2: Shelf Builder.** Connect boxes by code with their shelf, edit shelves (contents, capacity, notes, ignore empty/filled signal), box settings and removal, rate-limited pairing
 - [x] **Phase 2.1: Shelf grid.** Rows × columns, drag-to-resize lines, compartment names
 - [x] **Phase 2.2: Compartment tracking.** Ignore or track empty/filled per compartment
-- [ ] **Phase 3: Dashboard.** Stat boards, widgets, responsive polish
+- [x] **Phase 3: Dashboard.** Overview statistics and active alerts
 - [ ] **Phase 4: Real data.** Connect to Firebase and confirm the ESP32 data format (decision D-005)
-- [ ] **Phase 5: Devices.** Device list, provisioning script, unpairing
-- [ ] **Phase 6: Alerts.** Alert feed, event history, door/shelf timeline
+- [x] **Phase 5: Devices.** Device list, connection status, unpairing (provisioning script: Phase 7)
+- [x] **Phase 6: Alerts.** Active alerts, event history table with ranges and box filter
 - [ ] **Phase 7: Polish.** Settings (°C/°F, notifications), mobile navigation, accessibility, deployment
 
 ## Contributing
