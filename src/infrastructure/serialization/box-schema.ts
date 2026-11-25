@@ -1,6 +1,29 @@
 import { z } from "zod";
 import type { Box } from "@/core/domain/box";
-import { normalizeShelves } from "@/core/domain/shelf";
+import { createGrid, normalizeTracks, type ShelfGrid } from "@/core/domain/shelf-grid";
+import { DEFAULT_GRID_COLUMNS, DEFAULT_GRID_ROWS, normalizeShelves } from "@/core/domain/shelf";
+
+const DEFAULT_GRID: ShelfGrid = createGrid(DEFAULT_GRID_ROWS, DEFAULT_GRID_COLUMNS);
+
+/** Repairs widths/heights (wrong totals, tiny tracks) instead of discarding the layout. */
+const storedGridSchema = z
+  .object({
+    columnWidths: z.array(z.number()).optional(),
+    rowHeights: z.array(z.number()).optional(),
+    labels: z.record(z.string().regex(/^\d+-\d+$/), z.string()).optional().catch(undefined),
+  })
+  .transform((grid): ShelfGrid => {
+    const columnWidths = normalizeTracks(grid.columnWidths, DEFAULT_GRID_COLUMNS);
+    const rowHeights = normalizeTracks(grid.rowHeights, DEFAULT_GRID_ROWS);
+    const labels = Object.fromEntries(
+      Object.entries(grid.labels ?? {}).filter(([key]) => {
+        const [row, column] = key.split("-").map(Number);
+        return row < rowHeights.length && column < columnWidths.length;
+      }),
+    );
+    return { columnWidths, rowHeights, labels };
+  })
+  .catch(DEFAULT_GRID);
 
 const storedShelfSchema = z.object({
   id: z.string(),
@@ -9,6 +32,7 @@ const storedShelfSchema = z.object({
   capacity: z.number().int().positive().nullable().catch(null),
   notes: z.string().catch(""),
   monitorOccupancy: z.boolean().catch(true),
+  grid: storedGridSchema.optional().transform((grid) => grid ?? DEFAULT_GRID),
 });
 
 /**

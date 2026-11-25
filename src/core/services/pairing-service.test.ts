@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Box } from "../domain/box";
 import type { DeviceClaim, DeviceRegistry, SecretHasher } from "../ports/devices";
 import type { BoxStore, RateLimiter } from "../ports/pairing";
+import { createGrid } from "../domain/shelf-grid";
 import { PairingService } from "./pairing-service";
 
 const CODE = "FRIDGE-A1B2-7K9P2Q";
@@ -48,7 +49,7 @@ describe("PairingService.pair", () => {
 
   it("stores the shelf set up while connecting, or a default shelf", async () => {
     const t = setup(null);
-    const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", monitorOccupancy: false };
+    const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", monitorOccupancy: false, grid: createGrid(1, 4) };
     await t.service.pair(CODE, "u1", { name: "x", shelves: [shelf] });
     expect(t.created[0].box.shelves).toEqual([shelf]);
 

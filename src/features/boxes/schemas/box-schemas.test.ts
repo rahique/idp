@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createGrid } from "@/core/domain/shelf-grid";
 import { fieldErrors, pairBoxRequestSchema, shelfSchema } from "./box-schemas";
 
-const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", monitorOccupancy: true };
+const shelf = { id: "shelf-1", name: "Top", contents: "Insulin", capacity: 12, notes: "", monitorOccupancy: true, grid: createGrid(2, 3) };
 
 describe("shelfSchema", () => {
   it("accepts a valid shelf and trims text", () => {
@@ -21,6 +22,17 @@ describe("shelfSchema", () => {
     const result = shelfSchema.safeParse({ ...shelf, ...patch });
     expect(result.success).toBe(false);
     if (!result.success) expect(Object.keys(fieldErrors(result.error))).toContain(field);
+  });
+});
+
+describe("shelf grid validation", () => {
+  it.each([
+    ["sizes that don't add up", { columnWidths: [0.5, 0.2], rowHeights: [1], labels: {} }],
+    ["a track thinner than the minimum", { columnWidths: [0.99, 0.01], rowHeights: [1], labels: {} }],
+    ["more than 10 columns", { columnWidths: new Array(11).fill(1 / 11), rowHeights: [1], labels: {} }],
+    ["a malformed label key", { columnWidths: [1], rowHeights: [1], labels: { "a/b": "x" } }],
+  ])("rejects %s", (_label, grid) => {
+    expect(shelfSchema.safeParse({ ...shelf, grid }).success).toBe(false);
   });
 });
 
