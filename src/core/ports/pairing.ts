@@ -1,4 +1,5 @@
 import type { Box } from "../domain/box";
+import type { BoxSetup } from "../domain/pairing";
 
 /**
  * Client-side port for linking and unlinking boxes. In Firebase mode this
@@ -6,7 +7,7 @@ import type { Box } from "../domain/box";
  * updates the in-memory boxes.
  */
 export interface BoxPairing {
-  pair(code: string, name: string): Promise<{ boxId: string }>;
+  pair(code: string, setup: BoxSetup): Promise<{ boxId: string }>;
   unpair(boxId: string): Promise<void>;
 }
 

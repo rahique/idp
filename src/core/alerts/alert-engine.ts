@@ -13,9 +13,7 @@ export class AlertEngine {
   constructor(private readonly rules: readonly AlertRule[]) {}
 
   evaluate(context: AlertContext): Alert[] {
-    return this.rules
-      .map((rule) => rule.evaluate(context))
-      .filter((alert): alert is Alert => alert !== null);
+    return this.rules.flatMap((rule) => rule.evaluate(context));
   }
 }
 

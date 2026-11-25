@@ -1,5 +1,6 @@
 import { DEFAULT_THRESHOLDS } from "../domain/box";
-import { parsePairingCode } from "../domain/pairing";
+import { parsePairingCode, type BoxSetup } from "../domain/pairing";
+import { normalizeShelves } from "../domain/shelf";
 import { AppError } from "../errors/app-error";
 import type { Clock, DeviceRegistry, SecretHasher } from "../ports/devices";
 import type { BoxStore, RateLimiter } from "../ports/pairing";
@@ -26,7 +27,7 @@ const TAKEN_MESSAGE = "This box is already paired to another account.";
 export class PairingService {
   constructor(private readonly deps: PairingDependencies) {}
 
-  async pair(rawCode: string, ownerUid: string, name: string): Promise<PairingResult> {
+  async pair(rawCode: string, ownerUid: string, setup: BoxSetup): Promise<PairingResult> {
     if (!(await this.deps.rateLimiter.consume(`pair:${ownerUid}`))) {
       throw new AppError("RATE_LIMITED", "Too many attempts. Wait a few minutes and try again.");
     }
@@ -48,10 +49,11 @@ export class PairingService {
     await this.deps.boxes.createIfMissing(ownerUid, {
       id: code.deviceId,
       deviceId: code.deviceId,
-      name: name.trim() || code.deviceId,
+      name: setup.name.trim() || code.deviceId,
       description: "",
       location: "",
       thresholds: DEFAULT_THRESHOLDS,
+      shelves: normalizeShelves(setup.shelves),
       createdAt: this.deps.clock.now(),
     });
 

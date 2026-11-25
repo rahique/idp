@@ -1,7 +1,9 @@
+import type { Shelf } from "./shelf";
+
 /**
  * A Box is one physical container (fridge, storage unit) monitored by exactly
- * one ESP32 device. The dashboard supports any number of boxes; today there is
- * one.
+ * one ESP32 device and connected to an account with its pairing code. Door and
+ * temperature belong to the box; occupancy belongs to its shelves.
  */
 
 export interface TemperatureThresholds {
@@ -18,6 +20,8 @@ export interface Box {
   /** Hardware ID of the paired ESP32 (e.g. "FRIDGE-A1B2"). */
   deviceId: string;
   thresholds: TemperatureThresholds;
+  /** Ordered by sensor slot: shelves[0] reads the device's first shelf sensor. */
+  shelves: Shelf[];
   createdAt: number;
 }
 
