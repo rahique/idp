@@ -54,6 +54,8 @@ npm run dev
 
 ## 4. Register each box
 
+[ESP32-INTEGRATION.md](./ESP32-INTEGRATION.md) walks through the whole device side step by step: firmware settings, sign-in, sending readings and offline buffering. The short version is below.
+
 For each ESP32, run:
 
 ```bash
@@ -81,7 +83,7 @@ node --env-file=.env.local scripts/provision-device.mjs --device FRIDGE-A1B2 --d
 ## 6. Before you rely on it
 
 - [ ] Each ESP32 reports at least every 2 minutes, or raise `DEFAULT_STALE_AFTER_MS` in `src/core/services/connection-status.ts`.
-- [ ] The firmware's data matches [ESP32-DATA-CONTRACT.md](./ESP32-DATA-CONTRACT.md) (field names, timestamp unit).
+- [ ] The firmware's data matches [ESP32-DATA-CONTRACT.md](./ESP32-DATA-CONTRACT.md) (field names, timestamp unit), and the tests in [ESP32-INTEGRATION.md](./ESP32-INTEGRATION.md#step-12-final-tests) pass.
 - [ ] The rules are published, and a signed-out request to `devices/` is refused. Test this in the Rules **Playground**.
 - [ ] Each box's temperature range is set (box page → **Edit box**).
 - [ ] `npm test`, `npm run lint` and `npm run build` pass on the commit you deploy.

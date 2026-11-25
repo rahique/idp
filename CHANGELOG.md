@@ -4,6 +4,14 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-25
+
+### Added
+- `docs/ESP32-INTEGRATION.md`: step-by-step ESP32 + Firebase guide (device ID, device account, pairing code, firmware settings, NTP, sign-in and token refresh, reading format, sending, timing, offline buffering with LittleFS, connecting in the dashboard, final tests, troubleshooting).
+
+### Changed
+- Data contract: history readings are keyed by their timestamp, so retried uploads never create duplicates.
+
 ## [0.7.0] - 2026-11-25
 
 ### Added
