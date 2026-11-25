@@ -11,6 +11,7 @@ The data is live and viewable from anywhere.
 **Boxes and shelves:**
 - A **box** is a fridge with an ESP32, connected to your account with the code on its label. Door and temperature alerts apply to the box.
 - A **shelf** is a space inside the box for items. You describe what it holds and how many items fit.
+- The Shelf Builder lays the shelf out as a grid of compartments: you set the rows and columns, drag the lines to resize, and name each compartment.
 - Its empty/filled sensor can be switched off per shelf.
 
 The ESP32 firmware is a **separate project**. It writes to the Firebase Realtime Database, and this app reads from it.
@@ -95,6 +96,7 @@ database.rules.json         Realtime Database security rules (paste into the Fir
 
 - [x] **Phase 1: Foundation.** Project setup, Board UI, domain layer, RTDB and mock adapters, app shell, overview and box detail pages, tests
 - [x] **Phase 2: Shelf Builder.** Connect boxes by code with their shelf, edit shelves (contents, capacity, notes, ignore empty/filled signal), box settings and removal, rate-limited pairing
+- [x] **Phase 2.1: Shelf grid.** Rows × columns, drag-to-resize lines, compartment names
 - [ ] **Phase 3: Dashboard.** Stat boards, widgets, responsive polish
 - [ ] **Phase 4: Real data.** Connect to Firebase and confirm the ESP32 data format (decision D-005)
 - [ ] **Phase 5: Devices.** Device list, provisioning script, unpairing

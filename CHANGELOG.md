@@ -4,6 +4,23 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-25
+
+### Added
+- **Shelf layout grid** in the Shelf Builder: set rows and columns (1–10), drag the lines between them to resize compartments (or use the arrow keys on a focused line), and name each compartment. Live size readout while dragging; no compartment can shrink below 5%.
+- Save / Discard bar for shelf edits; switching boxes is blocked while there are unsaved changes; "Even out" resets sizes.
+- Rows and columns in the Connect box dialog.
+- Read-only shelf layout on each box's page.
+
+### Changed
+- The Shelf Builder is a full-page editor for one box at a time (box picker when several are connected), replacing the per-shelf edit dialog.
+- Connect box dialog is shorter and scrolls on small screens; contents and notes are edited in the Shelf Builder.
+- Toasts appear top-right.
+
+### Fixed
+- Capacity field overflowing the narrow details panel.
+- Fixed fields staying red until the next submit; errors now clear as you edit.
+
 ## [0.2.0] - 2026-11-25
 
 ### Added
