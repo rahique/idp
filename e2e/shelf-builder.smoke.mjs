@@ -26,6 +26,10 @@ const step = async (name, fn) => {
     await page.screenshot({ path: `${SHOTS}fail-${failures.length}.png`, fullPage: true }).catch(() => {});
   }
 };
+const expectValue = async (locator, value) => {
+  const actual = await locator.inputValue();
+  if (actual !== value) throw new Error(`expected "${value}", got "${actual}"`);
+};
 const expect = (condition, message) => {
   if (!condition) throw new Error(message);
 };
@@ -37,7 +41,6 @@ page.on("console", (msg) => msg.type() === "error" && consoleErrors.push(msg.tex
 page.on("pageerror", (error) => consoleErrors.push(error.message));
 
 const dialog = () => page.getByRole("dialog");
-const boxBoard = (name) => page.locator("section").filter({ has: page.getByRole("heading", { name }) });
 
 await step("overview shows the demo box with its shelf status", async () => {
   await page.goto(BASE_URL);
@@ -56,37 +59,115 @@ await step("Connect box from the overview opens the dialog on the Shelf Builder"
 await step("validates the code and the shelf before connecting", async () => {
   await dialog().getByLabel("Pairing code").fill("hello");
   await dialog().getByLabel("Shelf name").fill("");
+  await page.screenshot({ path: `${SHOTS}connect-dialog-errors.png` });
   await dialog().getByRole("button", { name: "Connect box" }).click();
   await dialog().getByText("not in the expected format").waitFor();
   await dialog().getByText("Give the shelf a name.").waitFor();
 });
 
-await step("connects a second box with its shelf set up", async () => {
+const editor = () => page.locator("main");
+const separator = (axis, index) => page.locator(`[role="separator"][data-axis="${axis}"][data-index="${index}"]`);
+const valueNow = async (locator) => Number(await locator.getAttribute("aria-valuenow"));
+const chooseBox = async (name) => {
+  await page.getByRole("button", { name: /Box/ }).filter({ hasText: /·/ }).first().click();
+  await page.getByRole("option", { name: new RegExp(name) }).click();
+  await page.getByRole("heading", { name: "Layout" }).waitFor();
+};
+
+await step("connects a second box with a 2 x 4 shelf", async () => {
   await dialog().getByLabel("Pairing code").fill("fridge-c3d4-abc123");
   await dialog().getByLabel("Box name").fill("Food Storage");
+  await dialog().getByRole("textbox", { name: "Rows" }).fill("2");
+  await dialog().getByRole("textbox", { name: "Columns" }).fill("4");
   await dialog().getByLabel("Shelf name").fill("Top shelf");
+  for (const label of ["Pairing code", "Shelf name"]) {
+    const invalid = await dialog().getByLabel(label).getAttribute("aria-invalid");
+    expect(invalid !== "true", `${label} still marked invalid after it was fixed`);
+  }
   await dialog().getByRole("textbox", { name: "Capacity" }).fill("20");
-  await dialog().getByLabel("What's stored").fill("Yoghurt");
   await page.screenshot({ path: `${SHOTS}connect-dialog.png` });
   await dialog().getByRole("button", { name: "Connect box" }).click();
   await dialog().waitFor({ state: "detached" });
-  await boxBoard("Food Storage").getByText("Yoghurt").waitFor();
-  await boxBoard("Food Storage").getByText("20 items").waitFor();
 });
 
-await step("edits a shelf and turns off its empty/filled signal", async () => {
-  await boxBoard("Food Storage").getByRole("button", { name: "Edit Top shelf" }).click();
-  await dialog().getByRole("textbox", { name: "Capacity" }).fill("0");
-  await dialog().getByRole("button", { name: "Save shelf" }).click();
-  await dialog().getByText("at least 1").waitFor();
-  await dialog().getByRole("textbox", { name: "Capacity" }).fill("24");
-  await dialog().getByLabel("Notes").fill("Check dates on Mondays");
-  await dialog().getByRole("switch", { name: "Track empty / filled" }).click({ force: true });
-  await dialog().getByRole("button", { name: "Save shelf" }).click();
-  await dialog().waitFor({ state: "detached" });
-  await boxBoard("Food Storage").getByText("Ignored").waitFor();
-  await boxBoard("Food Storage").getByText("24 items").waitFor();
+await step("Shelf Builder shows the new box's 2 x 4 grid", async () => {
+  await chooseBox("Food Storage");
+  await editor().getByText("8 compartments").waitFor();
+  expect((await page.locator('[role="separator"][data-axis="column"]').count()) === 3, "expected 3 column lines");
+  expect((await page.locator('[role="separator"][data-axis="row"]').count()) === 1, "expected 1 row line");
+});
+
+// Grab column lines a quarter of the way down, away from where they cross the row line.
+const grabPoint = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 4 });
+
+await step("drag a column line with the mouse to resize", async () => {
+  const line = separator("column", 0);
+  const before = await valueNow(line);
+  const start = grabPoint(await line.boundingBox());
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 120, start.y, { steps: 8 });
+  await page.getByText(/\d+% · \d+%/).waitFor(); // live size readout while dragging
+  await page.screenshot({ path: `${SHOTS}dragging.png` });
+  await page.mouse.up();
+  const after = await valueNow(line);
+  expect(after > before + 5, `column line did not move (before ${before}, after ${after})`);
+});
+
+await step("a line cannot squeeze a column below the minimum", async () => {
+  const line = separator("column", 0);
+  const start = grabPoint(await line.boundingBox());
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 2000, start.y, { steps: 5 });
+  await page.mouse.up();
+  const text = await line.getAttribute("aria-valuetext");
+  expect(/ and 5%$/.test(text), `expected neighbour clamped to 5%, got "${text}"`);
+});
+
+await step("move a row line with the keyboard", async () => {
+  const line = separator("row", 0);
+  const before = await valueNow(line);
+  await line.focus();
+  await page.keyboard.press("Shift+ArrowDown");
+  expect((await valueNow(line)) === before + 10, "row line did not move 10% with Shift+ArrowDown");
+});
+
+await step("name a compartment", async () => {
+  await editor().getByRole("button", { name: "Compartment B3" }).click();
+  await editor().getByLabel("Name", { exact: true }).fill("Milk");
+  await editor().getByRole("button", { name: "Compartment B3: Milk" }).waitFor();
+});
+
+await step("shelf details: capacity 0 is reported, not silently changed", async () => {
+  await editor().getByRole("textbox", { name: "Capacity" }).fill("0");
+  await editor().getByRole("button", { name: "Save shelf" }).click();
+  await editor().getByText("Capacity must be at least 1").waitFor();
+  await editor().getByRole("textbox", { name: "Capacity" }).fill("24");
+  await editor().getByLabel("What's stored").fill("Yoghurt");
+  await editor().getByLabel("Notes").fill("Check dates on Mondays");
+  await editor().getByRole("switch", { name: "Track empty / filled" }).click({ force: true });
+});
+
+await step("switching boxes is blocked while there are unsaved changes", async () => {
+  await editor().getByText("You have unsaved changes.").waitFor();
+  await editor().getByText("Save or discard to switch boxes.").waitFor();
+});
+
+await step("save the shelf", async () => {
   await page.screenshot({ path: `${SHOTS}shelf-builder.png`, fullPage: true });
+  await editor().getByRole("button", { name: "Save shelf" }).click();
+  await page.getByText("Shelf saved").waitFor();
+  await editor().getByText("All changes saved.").waitFor();
+  await editor().getByText("Top shelf: signal ignored").waitFor();
+});
+
+await step("discard throws away unsaved edits", async () => {
+  await editor().getByRole("textbox", { name: "Columns" }).fill("6");
+  await editor().getByLabel("Shelf name").click(); // commit the number field
+  await editor().getByText("12 compartments").waitFor();
+  await editor().getByRole("button", { name: "Discard" }).click();
+  await editor().getByText("8 compartments").waitFor();
 });
 
 await step("ignored shelf shows no status on the overview; door and temperature still shown", async () => {
@@ -98,11 +179,13 @@ await step("ignored shelf shows no status on the overview; door and temperature 
   await card.getByText(/Normal|Too warm|Too cold/).waitFor();
 });
 
-await step("settings persist across a reload", async () => {
-  await page.reload();
-  await page.getByText("Food Storage").first().waitFor();
+await step("layout, sizes and names persist across a reload", async () => {
   await page.goto(`${BASE_URL}/shelves`);
-  await boxBoard("Food Storage").getByText("Check dates on Mondays").waitFor();
+  await chooseBox("Food Storage");
+  await editor().getByRole("button", { name: "Compartment B3: Milk" }).waitFor();
+  const column = await valueNow(separator("column", 0));
+  expect(column > 30, `column size not kept (line at ${column}%)`);
+  await expectValue(editor().getByLabel("Notes"), "Check dates on Mondays");
 });
 
 await step("box page: edit thresholds with validation", async () => {
@@ -116,6 +199,7 @@ await step("box page: edit thresholds with validation", async () => {
   await dialog().getByRole("button", { name: "Save changes" }).click();
   await dialog().waitFor({ state: "detached" });
   await page.getByText("Range 10.0°C to 14.0°C").waitFor();
+  await page.getByRole("button", { name: "Compartment B3: Milk" }).waitFor(); // read-only shelf picture
   await page.locator(".recharts-line").first().waitFor();
   await page.screenshot({ path: `${SHOTS}box-detail.png`, fullPage: true });
 });

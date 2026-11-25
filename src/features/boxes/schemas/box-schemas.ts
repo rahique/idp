@@ -1,6 +1,19 @@
 import { z } from "zod";
 import { parsePairingCode } from "@/core/domain/pairing";
 import { MAX_SHELVES_PER_BOX } from "@/core/domain/shelf";
+import { MAX_TRACKS, MIN_TRACK_FRACTION, MIN_TRACKS } from "@/core/domain/shelf-grid";
+
+const tracksSchema = z
+  .array(z.number().min(MIN_TRACK_FRACTION - 0.0001).max(1))
+  .min(MIN_TRACKS)
+  .max(MAX_TRACKS, `At most ${MAX_TRACKS} rows or columns.`)
+  .refine((sizes) => Math.abs(sizes.reduce((a, b) => a + b, 0) - 1) < 0.01, "Sizes must add up to the whole shelf.");
+
+export const shelfGridSchema = z.object({
+  columnWidths: tracksSchema,
+  rowHeights: tracksSchema,
+  labels: z.record(z.string().regex(/^\d+-\d+$/), z.string().trim().max(30, "Keep labels under 30 characters.")),
+});
 
 /** One shelf as entered in the Shelf Builder. Also validates API input. */
 export const shelfSchema = z.object({
@@ -15,6 +28,7 @@ export const shelfSchema = z.object({
     .nullable(),
   notes: z.string().trim().max(300, "Keep notes under 300 characters."),
   monitorOccupancy: z.boolean(),
+  grid: shelfGridSchema,
 });
 
 export type ShelfInput = z.infer<typeof shelfSchema>;

@@ -17,6 +17,7 @@ import { formatTemperature } from "@/core/services/units";
 import { BoxSettingsModal } from "@/features/boxes/components/box-settings-modal";
 import { RemoveBoxDialog } from "@/features/boxes/components/remove-box-dialog";
 import { useBoxes } from "@/features/boxes/hooks/use-boxes";
+import { ShelfGridCanvas } from "@/features/shelves/components/shelf-grid-canvas";
 import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
@@ -100,10 +101,13 @@ function BoxDetailContent({ box }: { box: Box }) {
         >
           <div className="flex flex-col gap-1.5">
             {box.shelves.map((shelf) => (
-              <p key={shelf.id} className="text-body-2-regular text-text-secondary">
-                {shelf.contents || shelf.name}
-                {shelf.capacity ? ` · holds ${shelf.capacity}` : ""}
-              </p>
+              <div key={shelf.id} className="flex flex-col gap-1.5">
+                <p className="text-body-2-regular text-text-secondary">
+                  {shelf.contents || shelf.name}
+                  {shelf.capacity ? ` · holds ${shelf.capacity}` : ""}
+                </p>
+                <ShelfGridCanvas grid={shelf.grid} className="h-24" />
+              </div>
             ))}
             <div className="flex flex-wrap gap-1.5">
               <ShelfStatusChips box={box} snapshot={view.snapshot} />

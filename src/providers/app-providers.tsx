@@ -9,7 +9,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
       <ServicesProvider>{children}</ServicesProvider>
-      <Toaster />
+      {/* Top so toasts never cover the Shelf Builder's sticky Save bar at the bottom. */}
+      <Toaster position="top-end" />
     </AuthProvider>
   );
 }

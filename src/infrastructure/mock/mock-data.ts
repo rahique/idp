@@ -14,7 +14,15 @@ export const MOCK_BOXES: Box[] = [
     location: "Lab 2.14",
     deviceId: "FRIDGE-A1B2",
     thresholds: DEFAULT_THRESHOLDS,
-    shelves: [{ ...createDefaultShelf(), name: "Main shelf", contents: "Insulin pens", capacity: 12 }],
+    shelves: [
+      {
+        ...createDefaultShelf(),
+        name: "Main shelf",
+        contents: "Insulin pens",
+        capacity: 12,
+        grid: { columnWidths: [0.4, 0.3, 0.3], rowHeights: [0.6, 0.4], labels: { "0-0": "Insulin", "1-2": "Spare" } },
+      },
+    ],
     createdAt: Date.UTC(2026, 10, 1),
   },
 ];

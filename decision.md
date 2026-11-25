@@ -244,3 +244,32 @@ timestamp: epoch seconds
 - `npm run e2e` drives the real UI in demo mode through the connect, shelf, box-settings and remove flows.
 - It uses `playwright-core` with the locally installed Microsoft Edge (`E2E_CHANNEL=chrome` for Chrome), so no browser download is needed.
 - It runs against `next start`.
+
+## D-020: Shelf layout as a resizable compartment grid
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** The user wants to define a shelf in rows and columns and resize the compartments by dragging the row and column lines. A compartment is one space on the shelf. The user called these "boxes", but the app says "compartment" so they aren't confused with the physical box (the fridge with the ESP32).
+
+**Decision:**
+- `Shelf.grid` stores `columnWidths` and `rowHeights` as fractions that each sum to 1, plus optional compartment names keyed `"row-column"`. Fractions keep the layout the same at every screen size.
+- Limits: 1–10 rows and columns. No track can go below 5% (`MIN_TRACK_FRACTION`).
+- Dragging a line changes only the two tracks beside it (`moveDivider`), so the total stays 1. Each move is computed from the sizes at drag start, so rounding doesn't drift.
+- Changing the row or column count evens out that direction and drops names outside the new grid. This is predictable, at the cost of losing custom sizes in that direction.
+- The Shelf Builder page is an editor with a draft. It has Save and Discard, and you can't switch boxes while changes are unsaved.
+- The lines are keyboard accessible: they are `role="separator"` elements, and the arrow keys move them 1% (Shift for 10%).
+- Compartments are named "A1", "B3", … (row letter + column number). You can give each one your own name.
+- The Connect dialog only asks for rows and columns. Resizing and naming happen in the Shelf Builder.
+
+**Consequences:**
+- Stored grids are repaired on read (`normalizeTracks`), and shelves saved before grids existed get a 2×3 grid.
+- Compartments are layout only. The ESP32 still reports one empty/filled signal per shelf (D-016). Per-compartment sensing would need a firmware change.
+
+## D-021: Form and overlay fixes found by the browser test
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- **Connect dialog:** its body scrolls, using Board UI's ScrollFade, and it asks only what's needed to connect. Before this, the Connect button could end up below the screen.
+- **Toasts** appear at the top right, so they never cover the Shelf Builder's sticky Save bar.
+- **Shelf form fields** sit side by side only when the form itself is wide enough (a container query). The fixed layout overflowed the narrow side panel.
+- **Validation state:** required inputs use `validationBehavior="aria"`, so the invalid state comes only from our zod errors. React Aria's own required check kept fixed fields red until the next submit.
+- **Errors clear as soon as the field is edited.**

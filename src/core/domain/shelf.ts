@@ -1,3 +1,5 @@
+import { createGrid, type ShelfGrid } from "./shelf-grid";
+
 /**
  * A shelf is a space inside a box where items (e.g. boxes of medicine) are
  * kept. Each shelf has one occupancy sensor on the ESP32 that reports
@@ -16,10 +18,15 @@ export interface Shelf {
    * it never raises an alert. Door and temperature are box-level and unaffected.
    */
   monitorOccupancy: boolean;
+  /** Compartment layout: rows × columns with resizable lines. */
+  grid: ShelfGrid;
 }
 
 /** One shelf per box for now; raise when the hardware supports more. */
 export const MAX_SHELVES_PER_BOX = 1;
+
+export const DEFAULT_GRID_ROWS = 2;
+export const DEFAULT_GRID_COLUMNS = 3;
 
 export function createDefaultShelf(position = 1): Shelf {
   return {
@@ -29,6 +36,7 @@ export function createDefaultShelf(position = 1): Shelf {
     capacity: null,
     notes: "",
     monitorOccupancy: true,
+    grid: createGrid(DEFAULT_GRID_ROWS, DEFAULT_GRID_COLUMNS),
   };
 }
 
