@@ -4,6 +4,18 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-25
+
+### Added
+- **Per-compartment empty/filled tracking.** Select a compartment in the Shelf Builder and switch its signal off or on at any time; "Track all" / "Ignore all" set every compartment. Ignored compartments are greyed out, show "Ignored" and never raise alerts.
+- Live empty/filled state on every tracked compartment in the Shelf Builder and on the box page's new full-width shelf layout.
+- Per-compartment "shelf empty" alerts (e.g. "Main shelf B3 (Milk) is empty") when the device reports compartments; one shelf alert when it reports a single shelf signal.
+- Telemetry mapper accepts `compartmentsFilled` (provisional ESP32 format).
+
+### Changed
+- Shelf status chips summarise tracked compartments only ("Main shelf: 2 empty").
+- The shelf-wide "Track empty / filled" switch is replaced by per-compartment tracking; shelves saved with it off load as "all compartments ignored".
+
 ## [0.3.0] - 2026-11-25
 
 ### Added
