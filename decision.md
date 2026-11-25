@@ -1,0 +1,195 @@
+# Decision log
+
+Every major technical decision for this project, newest at the bottom.
+Format: context → decision → consequences. Change a decision by adding a new
+entry that supersedes the old one; don't edit history.
+
+Status: **Accepted**, **Provisional** (waiting on information), or **Superseded by D-xxx**.
+
+---
+
+## D-001: Next.js App Router as both frontend and backend
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** We need a web dashboard plus a few server endpoints (pairing, later admin tasks).
+**Decision:** A single Next.js 16 App Router project. Pages are under `src/app/(dashboard)`, and server endpoints are Route Handlers under `src/app/api`.
+**Consequences:**
+- One repo and one deploy.
+- Next 16 differs from older versions: `middleware` is now `proxy`, and request-time data (`params`, `usePathname`) must be read inside `<Suspense>` so routes can prerender.
+- Docs ship in `node_modules/next/dist/docs/`.
+
+## D-002: Board UI as the component library
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** The user chose Board UI (boardui.com).
+**Decision:** Install with `npx boardui@latest init` / `add`. Components are copied into `src/components/{base,application,foundations}` as source, with no runtime package.
+**Consequences:**
+- We own the code and can modify it. Modifications are marked with a "Project change" comment.
+- Colors and typography come only from Board UI semantic tokens (see `AGENTS.md`), which gives dark mode for free.
+- Tailwind CSS v4 and React Aria come with it.
+
+## D-003: Firebase Realtime Database as the data store
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** The ESP32 firmware is a separate project and already writes to the Firebase Realtime Database.
+**Decision:**
+- The dashboard reads the same database. There is no device-ingestion API in this app.
+- The original spec's Firestore design and `/api/iot/readings` endpoint are dropped.
+- Offline buffering is the firmware's responsibility.
+
+**Consequences:**
+- Live updates come from RTDB `onValue` listeners.
+- History queries use `orderByChild("timestamp")`, which needs `.indexOn` in the rules.
+
+## D-004: SOLID layered architecture (ports and adapters)
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** The project must follow SOLID, and the firmware's data format is not final.
+**Decision:**
+
+| Layer | Location | Rule |
+|---|---|---|
+| Domain | `src/core` | Pure TypeScript: types, business rules, port interfaces. No React, Next or Firebase imports. |
+| Infrastructure | `src/infrastructure` | Adapters that implement ports: RTDB, mock, crypto. |
+| Composition roots | `src/providers/client-services.ts` (browser), `src/server/container.ts` (server) | The only places that pick concrete classes. |
+| Features | `src/features/*` | UI and hooks per feature. They depend on ports via `useServices()`, never on Firebase directly. |
+| Shared UI | `src/components/{layout,boards,charts}` | Presentational only. |
+
+How each SOLID principle shows up:
+- **S** (single responsibility): one class or function per job, e.g. `TemperatureHighRule`, `evaluateConnection`, `telemetry-mapper`.
+- **O** (open/closed): `AlertEngine` takes a list of `AlertRule`s. A new alert type is a new class, and the engine doesn't change.
+- **L** (Liskov substitution): `MockTelemetryRepository` and `RtdbTelemetryRepository` are interchangeable behind the same interfaces.
+- **I** (interface segregation): `TelemetryStream` and `TelemetryHistory` are separate, and so are `BoxReader` and `BoxWriter`.
+- **D** (dependency inversion): `PairingService` depends on the `DeviceRegistry` and `SecretHasher` ports, never on Firebase Admin.
+
+**Consequences:**
+- Business rules are unit-tested without Firebase.
+- A firmware format change touches one mapper.
+
+## D-005: Firmware data contract isolated in two files
+**Date:** 2026-11-25 · **Status:** Provisional (waiting for the ESP32 project's real format)
+
+**Context:** The ESP32 reports temperature, door open/closed, shelf empty/filled and a too-low/too-high warning. The exact paths and field names are unknown.
+**Decision:** Assume the format below. Everything that depends on it lives in `src/infrastructure/rtdb/paths.ts` and `telemetry-mapper.ts`.
+
+```
+devices/{deviceId}/latest             { temperature, doorOpen, shelfFilled, tempWarning: "low"|"high"|"none", timestamp }
+devices/{deviceId}/readings/{pushId}  same shape, appended
+timestamp: epoch seconds
+```
+
+**Consequences:**
+- When the real format arrives, update those two files and their test.
+- Malformed payloads are dropped (`null`) instead of crashing the UI.
+
+## D-006: One box = one ESP32; box ID = device ID
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** There is one box today. Multiple units must be possible later.
+**Decision:**
+- Each box has exactly one ESP32, and the box ID is the ESP32's hardware ID (e.g. `FRIDGE-A1B2`).
+- Everything is keyed by that ID, so adding a unit is data, not code.
+
+**Consequences:** Swapping a box's ESP32 would need a migration. Revisit if that becomes a real need.
+
+## D-007: Pairing a box with a code
+**Date:** 2026-11-25 · **Status:** Accepted (Phase 2 completes the UI)
+
+**Context:** The user wants to link a box and the dashboard "with a code".
+**Decision:**
+- Each box carries a pairing code: `<deviceId>-<6-char secret>`, e.g. `FRIDGE-A1B2-7K9P2Q`.
+- `deviceClaims/{deviceId}` stores the SHA-256 of the secret and the `ownerUid`. Only the Admin SDK can read it.
+- `POST /api/boxes/pair` verifies the code and claims the device in an RTDB transaction, so two users can't both claim it.
+- "Unknown device" and "wrong secret" return the same error, so codes can't be probed.
+
+**Consequences:**
+- Provisioning a box means writing its claim hash. A provisioning script is still to be written.
+- A 6-character secret is brute-forceable without rate limiting. Rate limiting must ship before the endpoint is public (Phase 2).
+
+## D-008: Authentication with Firebase Auth; RTDB rules enforce access
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** Dashboard data must be private to each user.
+**Decision:**
+- Users sign in with email and password through the Firebase client SDK.
+- Access is enforced by `database.rules.json`:
+  - users read only `users/{theirUid}`
+  - users read only `devices/{id}` for devices they own
+  - a device writes only its own `devices/{id}`
+- `AuthGate` redirects signed-out users in the browser. Our own API routes verify the Firebase ID token (`Authorization: Bearer`).
+- No session cookies and no `proxy.ts` yet.
+
+**Consequences:**
+- Security does not depend on client-side code.
+- If server-rendered private pages are needed later, add session cookies plus `proxy.ts`.
+
+## D-009: Mock data source for development
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** No Firebase project exists yet, and the UI must be buildable now.
+**Decision:**
+- `NEXT_PUBLIC_DATA_SOURCE=mock` (the default) uses generated data from `src/infrastructure/mock`.
+- The mock data source has its own adapters behind the same ports.
+- A banner on every page says demo data is showing.
+- The Firebase SDK is loaded with dynamic `import()`, so mock mode never initializes it.
+
+**Consequences:** Set `NEXT_PUBLIC_DATA_SOURCE=firebase` plus the Firebase env vars to use real data.
+
+## D-010: Hosting on Vercel
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** Free hosting with first-class Next.js support is needed.
+**Decision:** Deploy to Vercel (Hobby plan) from the Git repo.
+**Consequences:**
+- Firebase App Hosting is not used, because it requires the paid Blaze plan.
+- Environment variables are set in the Vercel dashboard.
+
+## D-011: Lint rules relaxed only for vendored Board UI code
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** Board UI's copied components trip `react-hooks/set-state-in-effect` and one unused import.
+**Decision:**
+- Downgrade those two rules to warnings for `src/components/{base,application,foundations}` only.
+- Project code keeps the full rule set.
+
+**Consequences:** Upstream Board UI updates merge cleanly. The warnings stay visible.
+
+## D-012: Testing with Vitest
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- Unit tests sit next to the code as `*.test.ts`.
+- The domain layer and the mapper are tested first.
+- `npm test` runs them.
+
+## D-013: Git workflow and versioning
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:**
+- Conventional Commits: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, with an optional scope.
+- Semantic versioning in `package.json`, with an annotated git tag per release (`v0.1.0`) and an entry in `CHANGELOG.md`.
+- `main` always builds. New work goes on `feat/<topic>` branches and is merged once tests, lint and build pass.
+
+## D-014: Status colors
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Decision:** All status-to-color mapping lives in `components/boards/status-chip.tsx`.
+
+| Color | Meaning |
+|---|---|
+| Green | normal, online, door closed, shelf filled |
+| Red | too warm, door open |
+| Amber | too cold, shelf empty |
+| Gray | offline or unknown |
+
+## D-015: Online/offline inferred from data age
+**Date:** 2026-11-25 · **Status:** Accepted
+
+**Context:** The ESP32 writes to Firebase directly, so nothing reports a disconnect.
+**Decision:**
+- A device counts as offline when its latest reading is more than 2 minutes old (`DEFAULT_STALE_AFTER_MS`).
+- The UI re-checks every 15 seconds (`useNow`).
+
+**Consequences:**
+- The firmware must write at least every 2 minutes, or the threshold must be raised.
+- This is still provisional until the firmware's reporting interval is known.

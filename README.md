@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IDP Fridge: IoT box monitoring dashboard
 
-## Getting Started
+A web dashboard for ESP32-monitored boxes (fridges, storage containers). Each box shows:
+- temperature
+- door open/closed
+- shelf empty/filled
+- too-cold/too-warm warnings
 
-First, run the development server:
+The data is live and viewable from anywhere.
+
+The ESP32 firmware is a **separate project**. It writes to the Firebase Realtime Database, and this app reads from it.
+
+## Stack
+
+| Area | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router) + React 19 + TypeScript |
+| UI | [Board UI](https://www.boardui.com) components (Tailwind CSS v4, React Aria), Remix Icons, Recharts |
+| Data | Firebase Realtime Database + Firebase Auth |
+| Validation | Zod |
+| Tests | Vitest |
+| Hosting | Vercel |
+
+Every architectural choice is recorded in [`decision.md`](./decision.md).
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # optional: defaults to demo data
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With no configuration the app runs in **demo mode**, with generated data and a banner saying so. To use real data:
+1. Fill in the Firebase values in `.env.local`.
+2. Set `NEXT_PUBLIC_DATA_SOURCE=firebase`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm test` | Unit tests |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, no emit |
 
-## Learn More
+## Project structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  app/                      Routes only: thin pages that render feature components
+    (auth)/login/           Sign-in
+    (dashboard)/            Overview, boxes, boxes/[boxId], devices, alerts, settings
+    api/                    Route Handlers: /api/health, /api/boxes/pair
+  core/                     Domain layer: pure TypeScript, no framework imports
+    domain/                 Box, telemetry, alert, status and pairing types
+    ports/                  Interfaces the app depends on (repositories, registry, hasher)
+    services/               Business rules: temperature/connection status, units, pairing
+    alerts/                 AlertEngine + one class per alert rule
+  infrastructure/           Adapters implementing the ports
+    rtdb/                   Realtime Database: paths, payload mapper, repositories
+    mock/                   Generated demo data (development only)
+    crypto/                 Secret hashing
+  providers/                Client composition root + React context providers
+  server/                   Server composition root, auth check, HTTP error mapping
+  features/                 Feature modules: components, hooks and schemas per feature
+    auth/  boxes/  monitoring/  dashboard/  devices/  alerts/  settings/
+  components/
+    base/ application/ foundations/   Board UI source (vendored)
+    layout/ boards/ charts/           App-wide presentational components
+  config/                   Env parsing, navigation
+  hooks/                    Generic React hooks
+  lib/firebase/             Firebase client + Admin SDK initialization
+  styles/                   Board UI theme + typography tokens
+database.rules.json         Realtime Database security rules (paste into the Firebase console)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Firebase setup (when ready)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com). The free Spark plan is enough.
+2. Turn on **Authentication → Email/Password** and create your user.
+3. Turn on **Realtime Database**.
+4. Paste `database.rules.json` into **Rules**. Agree the device auth model with the ESP32 project first, because these rules block unauthenticated device writes.
+5. **Project settings → Your apps → Web**: copy the config into `.env.local`.
+6. For pairing: **Service accounts → Generate new private key**. Base64-encode the file into `FIREBASE_SERVICE_ACCOUNT_BASE64`. Never commit it.
 
-## Deploy on Vercel
+## Roadmap
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- [x] **Phase 1: Foundation.** Project setup, Board UI, domain layer, RTDB and mock adapters, app shell, overview and box detail pages, tests
+- [ ] **Phase 2: Box Builder.** Pairing form, edit/delete box, thresholds, drag-and-drop layout, rate limiting on pairing
+- [ ] **Phase 3: Dashboard.** Stat boards, widgets, responsive polish
+- [ ] **Phase 4: Real data.** Connect to Firebase and confirm the ESP32 data format (decision D-005)
+- [ ] **Phase 5: Devices.** Device list, provisioning script, unpairing
+- [ ] **Phase 6: Alerts.** Alert feed, event history, door/shelf timeline
+- [ ] **Phase 7: Polish.** Settings (°C/°F, notifications), mobile navigation, accessibility, deployment
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Contributing
+
+- Branch from `main` as `feat/<topic>` or `fix/<topic>`.
+- Use [Conventional Commits](https://www.conventionalcommits.org): `feat(boxes): add pairing form`.
+- Before merging, `npm test`, `npm run lint` and `npm run build` must pass.
+- Releases bump `package.json` (semver), update `CHANGELOG.md`, and get a `vX.Y.Z` tag.
