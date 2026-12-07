@@ -8,7 +8,7 @@ import { Switch } from "@/components/base/switch/switch";
 import { toast } from "@/components/base/toast/toast";
 import { Board } from "@/components/boards/board";
 import { PageHeader } from "@/components/layout/page-header";
-import { dataSource } from "@/config/env";
+import { dataSource, deviceUrl } from "@/config/env";
 import type { AlertCategory, UserPreferences } from "@/core/domain/preferences";
 import type { TemperatureUnit } from "@/core/services/units";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -44,11 +44,16 @@ export function SettingsPage() {
           <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-body-2-regular">
             <dt className="text-text-tertiary">Signed in as</dt>
             <dd className="text-text-primary" dir="ltr">
-              {dataSource === "mock" ? "Demo user" : (user?.email ?? "—")}
+              {dataSource === "firebase" ? (user?.email ?? "—") : "Local user (no account without Firebase)"}
             </dd>
             <dt className="text-text-tertiary">Data source</dt>
             <dd className="text-text-primary">
-              {dataSource === "mock" ? "Demo data (no Firebase)" : "Firebase Realtime Database"}
+              {dataSource === "firebase" && "Firebase Realtime Database"}
+              {dataSource === "device" && (
+                <>
+                  ESP32 on the local network, <bdi dir="ltr">{deviceUrl}</bdi>
+                </>
+              )}
             </dd>
           </dl>
           {dataSource === "firebase" && (

@@ -2,14 +2,13 @@ import type { Box } from "@/core/domain/box";
 import type { BoxRepository } from "@/core/ports/boxes";
 import type { Observer, Unsubscribe } from "@/core/ports/telemetry";
 import { parseStoredBox } from "../serialization/box-schema";
-import { MOCK_BOXES } from "./mock-data";
 
 /**
- * DEVELOPMENT ONLY. Boxes are kept in this browser's localStorage, seeded with
- * the demo box the first time. Storage is touched only on the client (in
- * subscribe/save), never during server rendering.
+ * Boxes kept in this browser's localStorage, for the local "device" data source
+ * (no Firebase). Starts empty: boxes are added by connecting them. Storage is
+ * touched only on the client (in subscribe/save), never during server rendering.
  */
-export class MockBoxRepository implements BoxRepository {
+export class LocalStorageBoxRepository implements BoxRepository {
   private boxes: Map<string, Box> | null = null;
   private observers = new Set<Observer<Box[]>>();
 
@@ -33,7 +32,7 @@ export class MockBoxRepository implements BoxRepository {
 
   private store(): Map<string, Box> {
     if (!this.boxes) {
-      const loaded = this.load() ?? MOCK_BOXES;
+      const loaded = this.load() ?? [];
       this.boxes = new Map(loaded.map((box) => [box.id, box]));
     }
     return this.boxes;

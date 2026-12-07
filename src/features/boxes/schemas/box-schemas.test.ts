@@ -50,3 +50,22 @@ describe("pairBoxRequestSchema", () => {
     expect(pairBoxRequestSchema.safeParse({ code: "FRIDGE-A1B2-7K9P2Q", shelves: [shelf, { ...shelf, id: "shelf-2" }] }).success).toBe(false);
   });
 });
+
+describe("pairing code messages", () => {
+  const message = (code: string) => {
+    const result = pairBoxRequestSchema.safeParse({ code, name: "" });
+    return result.success ? null : result.error.issues[0]?.message;
+  };
+
+  it("explains that only the box ID was entered", () => {
+    expect(message("FRIDGE-A1B2")).toMatch(/only the box ID/);
+  });
+
+  it("shows the expected shape for anything else", () => {
+    expect(message("hello")).toMatch(/FRIDGE-A1B2-7K9P2Q/);
+  });
+
+  it("accepts a full code", () => {
+    expect(message("fridge-a1b2-7k9p2q")).toBeNull();
+  });
+});

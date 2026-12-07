@@ -351,3 +351,51 @@ timestamp: epoch seconds
 - **Deployment docs:** `docs/DEPLOYMENT.md` (Firebase → local → provisioning → Vercel, with a check after each step) and `docs/ESP32-DATA-CONTRACT.md` (what the firmware must write).
 
 **Consequences:** the Firebase steps are documented and the code is written for them, but they could not be run during development because no Firebase project exists yet. The guide lists a check for every step.
+
+## D-027: ESP32 firmware in `firmware/`, PlatformIO + Arduino, one library per module
+**Date:** 2026-12-06 · **Status:** Accepted · **Refines:** D-003 (the firmware is still its own concern; it now lives in this repo)
+
+**Context:** The firmware was a separate project. The team wants it next to the dashboard, split into modules with a main file for the actual program.
+
+**Decision:**
+- **Location and tooling:** `firmware/` at the repo root, built with PlatformIO and the Arduino framework (what `docs/ESP32-INTEGRATION.md` already assumes). Not ESP-IDF, to keep the Firebase REST code and LittleFS buffer simple.
+- **Modules:** each module is a PlatformIO library, `lib/<Module>/<Module>.h|cpp`: sensors (`TemperatureSensor`, `DoorSensor`, `ShelfSensors`), connectivity (`WifiManager`, `TimeSync`, `SecureClient`), Firebase (`FirebaseAuth`, `RtdbClient`), storage and sync (`ReadingBuffer`, `SyncService`), plus `Reading`, `DeviceId` and `Logger`.
+- **Main file:** `src/main.cpp` only wires modules together and decides when to read and send. Hardware settings are in `include/config.h`. Credentials are in `include/secrets.h` (git-ignored).
+- **No Firebase library:** plain HTTPS through `HTTPClient`, as in the integration guide, so there is one fewer dependency to track.
+- **Testing:** modules without Arduino includes (`Reading`, `DeviceId`) are unit-tested on the host with `pio test -e native`. Hardware modules are checked by building.
+- **Device ID from the MAC:** `DeviceId` uses the last two bytes in the usual order. The integration guide's "last 4 hex digits of `getEfuseMac()`" would pick the first two bytes of the MAC, which are the same on every chip of one batch.
+
+**Consequences:**
+- The sensor choices are assumptions until the real hardware is known: DS18B20, a reed switch and one IR obstacle sensor per compartment, with default pins in `config.h`. Swapping a sensor changes one module.
+- TLS certificates are not verified until a root CA is set (`FRIDGE_ROOT_CA`). This is flagged in the firmware README and must be done before production.
+- The firmware has not yet run against a real Firebase project (see D-005 and D-026).
+
+## D-028: Local test mode: the dashboard reads the ESP32 directly
+**Date:** 2026-12-07 · **Status:** Accepted · **Extends:** D-009 (mock data source)
+
+**Context:** The board works (temperature probe tested), but there is no Firebase project yet (D-026, D-027). The team wants to see real readings in the dashboard now and add the database later.
+
+**Decision:**
+- **Firmware:** a read-only HTTP API on the board (`LocalApi`): `GET /api/reading` (latest) and `GET /api/readings` (the last 120 readings, in RAM). Same reading JSON as the database, CORS open, announced as `http://<device-id>.local`. The Firebase upload is switched off with `config::kCloudUploadEnabled`, not deleted.
+- **Dashboard:** a third data source, `NEXT_PUBLIC_DATA_SOURCE=device` with `NEXT_PUBLIC_DEVICE_URL`. New adapters in `src/infrastructure/device/` implement the same ports and reuse `telemetry-mapper.ts`, so the rest of the app is unchanged. It polls every 2 s. Boxes and preferences are kept in the browser. No sign-in. (Revised by D-029: no demo mode, and the box is connected with its pairing code instead of being added automatically.)
+- **Pull, not push:** the browser polls the board rather than the board posting to the dev server, so nothing has to listen on the developer's computer (no firewall rule, no server-side state).
+- **Unwired sensors are "not connected" (`-1`)**, so a floating pin is never shown as a door state or a filled compartment.
+
+**Consequences:**
+- Development only: it needs the dashboard on `http://localhost` on the same network (a page served over HTTPS can't call `http://` on the LAN), history is limited to what the board holds in RAM, and the API has no authentication. `kLocalApiEnabled` must be off in production.
+- Going to Firebase is a setting change on both sides; the reading format is the same.
+
+## D-029: No demo data; several temperature probes per box; the board checks its own pairing code
+**Date:** 2026-12-07 · **Status:** Accepted · **Supersedes:** D-009 (mock data source) · **Revises:** D-028
+
+**Context:** The team wants only real data in the app. The box now has 5 DS18B20 probes at different spots. Connecting a box in device mode failed: without Firebase nothing issued a pairing code, so people typed only the box ID and the format check rejected it.
+
+**Decision:**
+- **No demo data.** The mock data source, generated readings and demo boxes are deleted. `device` is the default data source; `firebase` is the other. Unused BoardUI template parts with sample content (settings modal, team/user menus, stat cards) are removed too. The browser smoke test depended on the demo data and is removed; unit tests keep their own small fixtures.
+- **Several probes, one box.** All probes share one one-wire bus (GPIO 21). The firmware orders them by serial number so probe numbers never change, and sends `temperatures: [..]` plus `temperature` = the warmest (so a single-sensor reader still works). The dashboard evaluates every probe: too warm if any probe is above the range, else too cold if any is below it (too warm wins; it spoils contents faster). The headline shows the probe behind the status.
+- **Pairing in device mode.** The firmware holds the secret (`PAIRING_SECRET`, or generated once with the hardware RNG and kept in NVS), shows the full code on its display, and answers `GET /api/pair?secret=` with its ID or 403, locking for a minute after 5 wrong tries. The dashboard's `DevicePairing` asks the board and also checks the code's box ID matches the board's. For Firebase, `npm run provision -- --secret` registers the same secret, so the code on the display keeps working.
+
+**Consequences:**
+- A fresh checkout needs a board (or Firebase) to show anything; there is no offline demo.
+- No browser test until one is rebuilt against a stand-in board.
+- The secret travels in a URL on the local network in device mode. Acceptable for a development mode on a trusted network; Firebase mode checks it server-side as before.

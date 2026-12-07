@@ -41,7 +41,7 @@ const storedShelfSchema = z.object({
 );
 
 /**
- * Parses a stored box (Realtime Database or demo localStorage). Boxes saved
+ * Parses a stored box (Realtime Database or this browser's localStorage). Boxes saved
  * before shelves existed, or whose empty shelf list the database dropped,
  * get a default shelf.
  */

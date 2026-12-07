@@ -2,7 +2,7 @@ import type { Alert } from "../domain/alert";
 import { shelfReadingAt } from "../domain/telemetry";
 import { describeCompartment, summarizeShelf } from "../services/occupancy";
 import { DEFAULT_STALE_AFTER_MS, evaluateConnection } from "../services/connection-status";
-import { evaluateTemperature } from "../services/temperature-status";
+import { evaluateBoxTemperature } from "../services/temperature-status";
 import { formatTemperature } from "../services/units";
 import type { AlertContext, AlertRule } from "./alert-rule";
 
@@ -17,16 +17,16 @@ import type { AlertContext, AlertRule } from "./alert-rule";
  */
 export class TemperatureHighRule implements AlertRule {
   evaluate({ box, snapshot, unit }: AlertContext): Alert[] {
-    const breached =
-      evaluateTemperature(snapshot.temperatureC, box.thresholds) === "too-high" ||
-      snapshot.deviceWarning === "too-high";
+    const temperature = evaluateBoxTemperature(snapshot, box.thresholds);
+    const breached = temperature.status === "too-high" || snapshot.deviceWarning === "too-high";
     if (!breached) return [];
+    const shown = temperature.status === "too-high" ? temperature.temperatureC : snapshot.temperatureC;
     return [
       {
         type: "temperature-high",
         boxId: box.id,
         severity: "critical",
-        message: `${box.name} is too warm (${formatTemperature(snapshot.temperatureC, unit)}, max ${formatTemperature(box.thresholds.maxC, unit)})`,
+        message: `${box.name} is too warm (${formatTemperature(shown, unit)}, max ${formatTemperature(box.thresholds.maxC, unit)})`,
         triggeredAt: snapshot.recordedAt,
       },
     ];
@@ -35,16 +35,19 @@ export class TemperatureHighRule implements AlertRule {
 
 export class TemperatureLowRule implements AlertRule {
   evaluate({ box, snapshot, unit }: AlertContext): Alert[] {
+    const temperature = evaluateBoxTemperature(snapshot, box.thresholds);
+    // Too warm takes priority: a box with one warm and one cold probe raises only the warm alert.
     const breached =
-      evaluateTemperature(snapshot.temperatureC, box.thresholds) === "too-low" ||
-      snapshot.deviceWarning === "too-low";
+      temperature.status === "too-low" || (temperature.status !== "too-high" && snapshot.deviceWarning === "too-low");
     if (!breached) return [];
+    const coldest = Math.min(...snapshot.probesC.filter((value): value is number => value !== null));
+    const shown = temperature.status === "too-low" ? temperature.temperatureC : Number.isFinite(coldest) ? coldest : snapshot.temperatureC;
     return [
       {
         type: "temperature-low",
         boxId: box.id,
         severity: "warning",
-        message: `${box.name} is too cold (${formatTemperature(snapshot.temperatureC, unit)}, min ${formatTemperature(box.thresholds.minC, unit)})`,
+        message: `${box.name} is too cold (${formatTemperature(shown, unit)}, min ${formatTemperature(box.thresholds.minC, unit)})`,
         triggeredAt: snapshot.recordedAt,
       },
     ];

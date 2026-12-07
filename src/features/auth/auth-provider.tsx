@@ -24,14 +24,14 @@ type AuthContextValue = AuthState & AuthActions;
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const DEMO_USER: AuthUser = { uid: "demo-user", email: "demo@example.com" };
+const LOCAL_USER: AuthUser = { uid: "local-user", email: null };
 
-/** Mock mode: always signed in as a demo user, so the UI can be built without Firebase. */
-function useMockAuth(): AuthContextValue {
+/** Device mode: no accounts without Firebase, so the person at this computer is always signed in. */
+function useLocalAuth(): AuthContextValue {
   return useMemo(
     () => ({
       status: "signed-in" as const,
-      user: DEMO_USER,
+      user: LOCAL_USER,
       signIn: async () => {},
       signOut: async () => {},
       getIdToken: async () => null,
@@ -46,7 +46,7 @@ function useFirebaseAuth(): AuthContextValue {
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     let cancelled = false;
-    // Loaded lazily so mock mode never initialises Firebase.
+    // Loaded lazily so device mode never initialises Firebase.
     Promise.all([import("firebase/auth"), import("@/lib/firebase/client")]).then(([authSdk, client]) => {
       if (cancelled) return;
       unsubscribe = authSdk.onAuthStateChanged(client.getClientAuth(), (user) =>
@@ -83,7 +83,7 @@ function useFirebaseAuth(): AuthContextValue {
   );
 }
 
-const useAuthImplementation = dataSource === "mock" ? useMockAuth : useFirebaseAuth;
+const useAuthImplementation = dataSource === "firebase" ? useFirebaseAuth : useLocalAuth;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useAuthImplementation();

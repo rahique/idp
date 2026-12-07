@@ -24,7 +24,8 @@ import { ShelfGridCanvas } from "@/features/shelves/components/shelf-grid-canvas
 import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
-import { formatDateTime, formatTime } from "../format";
+import { formatDateTime, formatTime, probeCount, probeSummary } from "../format";
+import { evaluateTemperature } from "@/core/services/temperature-status";
 import { useLatestTelemetry } from "../hooks/use-latest-telemetry";
 import { useTelemetryHistory } from "../hooks/use-telemetry-history";
 
@@ -85,7 +86,10 @@ function BoxDetailContent({ box }: { box: Box }) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Board title="Temperature">
-          <p className="text-title-1-semibold text-text-primary">{formatTemperature(view.snapshot?.temperatureC ?? null)}</p>
+          <p className="text-title-1-semibold text-text-primary">{formatTemperature(view.temperatureC)}</p>
+          {probeCount(view.snapshot) > 1 && (
+            <span className="text-caption-1-regular text-text-tertiary">{probeSummary(view.snapshot)}</span>
+          )}
           <div className="flex items-center gap-2">
             <StatusChip kind="temperature" value={view.temperatureStatus} />
             <span className="text-caption-1-regular text-text-tertiary">
@@ -126,6 +130,23 @@ function BoxDetailContent({ box }: { box: Box }) {
           <span className="text-caption-1-regular text-text-tertiary">Taken by the sensor, not upload time</span>
         </Board>
       </div>
+
+      {view.snapshot && probeCount(view.snapshot) > 1 && (
+        <Board title="Temperature probes">
+          <ul className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {view.snapshot.probesC.map((value, index) => (
+              <li
+                key={index}
+                className="flex flex-col gap-1.5 rounded-xl border border-border-button-default bg-background-secondary-default p-3"
+              >
+                <span className="text-caption-1-semibold text-text-tertiary">Probe {index + 1}</span>
+                <span className="text-title-3-semibold text-text-primary">{formatTemperature(value)}</span>
+                <StatusChip kind="temperature" value={evaluateTemperature(value, box.thresholds)} />
+              </li>
+            ))}
+          </ul>
+        </Board>
+      )}
 
       {box.shelves.map((shelf, slot) => (
         <Board
@@ -172,7 +193,7 @@ function BoxDetailContent({ box }: { box: Box }) {
           <EmptyState icon={RiInboxLine} title="No readings in this range" />
         ) : (
           <TemperatureChart
-            points={history.data.map((s) => ({ at: s.recordedAt, temperatureC: s.temperatureC }))}
+            points={history.data.map((s) => ({ at: s.recordedAt, temperatureC: s.temperatureC, probesC: s.probesC }))}
             minC={box.thresholds.minC}
             maxC={box.thresholds.maxC}
             unit={preferences.temperatureUnit}

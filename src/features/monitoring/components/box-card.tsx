@@ -8,6 +8,7 @@ import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chi
 import { useTemperatureFormat } from "@/features/settings/hooks/use-preferences";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
+import { probeCount, probeSummary } from "../format";
 import { formatTime } from "../format";
 import { useLatestTelemetry } from "../hooks/use-latest-telemetry";
 
@@ -36,7 +37,12 @@ export function BoxCard({ box }: { box: Box }) {
       ) : latest.status === "error" ? (
         <p className="text-body-regular text-text-error-primary">Couldn&apos;t load readings.</p>
       ) : (
-        <p className="text-title-1-semibold text-text-primary">{formatTemperature(view.snapshot?.temperatureC ?? null)}</p>
+        <div className="flex flex-col">
+          <p className="text-title-1-semibold text-text-primary">{formatTemperature(view.temperatureC)}</p>
+          {probeCount(view.snapshot) > 1 && (
+            <p className="text-caption-1-regular text-text-tertiary">{probeSummary(view.snapshot)}</p>
+          )}
+        </div>
       )}
 
       <div className="flex flex-wrap gap-1.5">

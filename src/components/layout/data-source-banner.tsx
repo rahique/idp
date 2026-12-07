@@ -1,15 +1,26 @@
-import { dataSource } from "@/config/env";
+import { dataSource, deviceUrl } from "@/config/env";
+import { cx } from "@/utils/cx";
 
-/** Makes it impossible to mistake generated demo data for real sensor readings. */
+const BANNER_CLASS =
+  "rounded-xl border border-border-button-default bg-background-secondary-default px-4 py-2 text-body-2-regular text-text-secondary";
+
+/** Makes clear that, in device mode, readings come straight from the board and nothing is stored. */
 export function DataSourceBanner() {
-  if (dataSource !== "mock") return null;
-  return (
-    <div
-      role="status"
-      className="rounded-xl border border-border-button-default bg-background-secondary-default px-4 py-2 text-body-2-regular text-text-secondary"
-    >
-      Demo mode: showing generated data, not your ESP32. Set <code>NEXT_PUBLIC_DATA_SOURCE=firebase</code> to use the
-      Realtime Database.
-    </div>
-  );
+  if (dataSource === "device" && !deviceUrl) {
+    return (
+      <div role="alert" className={cx(BANNER_CLASS, "border-border-error-default text-text-error-primary")}>
+        No ESP32 address set. Add <code dir="ltr">NEXT_PUBLIC_DEVICE_URL=http://&lt;board-ip&gt;</code> to{" "}
+        <code dir="ltr">.env.local</code> (the IP is on the board&apos;s display), then restart <code dir="ltr">npm run dev</code>.
+      </div>
+    );
+  }
+  if (dataSource === "device") {
+    return (
+      <div role="status" className={BANNER_CLASS}>
+        Live readings straight from the ESP32 at <code dir="ltr">{deviceUrl}</code>. Nothing is saved to a database;
+        history only covers what the board still holds in memory.
+      </div>
+    );
+  }
+  return null;
 }

@@ -43,3 +43,6 @@ next-env.d.ts
 
 # e2e screenshots
 /e2e/screenshots/
+
+# Local editor settings (machine-specific paths)
+/.vscode/settings.json

@@ -14,7 +14,7 @@ The data is live and viewable from anywhere.
 - The Shelf Builder lays the shelf out as a grid of compartments: you set the rows and columns, drag the lines to resize, and name each compartment.
 - Each compartment's empty/filled signal can be tracked or ignored, and you can change this at any time. Ignored compartments show no status and raise no alerts.
 
-The ESP32 firmware is a **separate project**. It writes to the Firebase Realtime Database, and this app reads from it.
+The ESP32 firmware lives in [`firmware/`](./firmware/README.md), a separate PlatformIO project. It writes to the Firebase Realtime Database, and this app reads from it.
 
 ## Stack
 
@@ -33,13 +33,13 @@ Every architectural choice is recorded in [`decision.md`](./decision.md).
 
 ```bash
 npm install
-cp .env.example .env.local   # optional: defaults to demo data
+cp .env.example .env.local   # then set NEXT_PUBLIC_DEVICE_URL
 npm run dev                  # http://localhost:3000
 ```
 
-With no configuration the app runs in **demo mode**, with generated data and a banner saying so. To use real data:
-1. Fill in the Firebase values in `.env.local`.
-2. Set `NEXT_PUBLIC_DATA_SOURCE=firebase`.
+There is no demo data. The dashboard shows real readings from one of two sources:
+- **`device`** (default): one ESP32 read directly over the local network, without Firebase. Set `NEXT_PUBLIC_DEVICE_URL=http://<board-ip>` (the IP is on the board's display). Connect the box with the pairing code on its display. See [firmware/README.md](./firmware/README.md#testing-without-firebase).
+- **`firebase`**: fill in the Firebase values in `.env.local` and set `NEXT_PUBLIC_DATA_SOURCE=firebase`.
 
 ## Scripts
 
@@ -50,7 +50,6 @@ With no configuration the app runs in **demo mode**, with generated data and a b
 | `npm test` | Unit tests |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
-| `npm run e2e` | Browser smoke test (needs `npm run build && npx next start -p 3200` running) |
 | `npm run provision` | Issue a box's pairing code; `--write` registers it in Firebase (see the deployment guide) |
 
 ## Project structure
@@ -68,7 +67,8 @@ src/
     alerts/                 AlertEngine + one class per alert rule
   infrastructure/           Adapters implementing the ports
     rtdb/                   Realtime Database: paths, payload mapper, repositories
-    mock/                   Generated demo data (development only)
+    device/                 ESP32 on the local network: HTTP client, telemetry, pairing
+    browser/                localStorage boxes and preferences (device mode)
     crypto/                 Secret hashing
   providers/                Client composition root + React context providers
   server/                   Server composition root, auth check, HTTP error mapping
@@ -82,6 +82,7 @@ src/
   lib/firebase/             Firebase client + Admin SDK initialization
   styles/                   Board UI theme + typography tokens
 database.rules.json         Realtime Database security rules (paste into the Firebase console)
+firmware/                   ESP32 firmware (PlatformIO): lib/<Module>/ per module, src/main.cpp
 ```
 
 ## Going live

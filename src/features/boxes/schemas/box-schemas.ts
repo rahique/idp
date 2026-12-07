@@ -43,7 +43,16 @@ export const pairBoxRequestSchema = z.object({
     .trim()
     .min(1, "Enter the pairing code from the box label.")
     .max(64)
-    .refine((code) => parsePairingCode(code) !== null, "That pairing code is not in the expected format."),
+    .superRefine((code, ctx) => {
+      if (parsePairingCode(code) !== null) return;
+      const onlyBoxId = /^[A-Z]+-[A-Z0-9]{4}$/.test(code.trim().toUpperCase());
+      ctx.addIssue({
+        code: "custom",
+        message: onlyBoxId
+          ? "That's only the box ID. Add the 6-character secret shown after it on the box's display, e.g. FRIDGE-A1B2-7K9P2Q."
+          : "That pairing code is not in the expected format. It looks like FRIDGE-A1B2-7K9P2Q.",
+      });
+    }),
   name: z.string().trim().max(60, "Keep the name under 60 characters.").default(""),
   shelves: z.array(shelfSchema).max(MAX_SHELVES_PER_BOX).optional(),
 });

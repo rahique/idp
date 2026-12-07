@@ -22,6 +22,7 @@ const filled: ShelfReading = { state: "filled", compartments: {} };
 const reading = (at: number, overrides: Partial<TelemetrySnapshot> = {}): TelemetrySnapshot => ({
   boxId: "a",
   temperatureC: 5,
+  probesC: [],
   door: "closed",
   shelves: [filled],
   deviceWarning: "none",

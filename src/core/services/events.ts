@@ -3,7 +3,7 @@ import type { Severity } from "../domain/status";
 import { shelfReadingAt, type TelemetrySnapshot } from "../domain/telemetry";
 import { DEFAULT_STALE_AFTER_MS } from "./connection-status";
 import { compartmentState, describeCompartment, occupancySource } from "./occupancy";
-import { evaluateTemperature } from "./temperature-status";
+import { evaluateBoxTemperature } from "./temperature-status";
 import { formatTemperature, type TemperatureUnit } from "./units";
 import { trackedCompartmentKeys } from "../domain/shelf-grid";
 
@@ -62,10 +62,11 @@ export function deriveEvents(
     if (previous.door !== "open" && current.door === "open") push("door-opened", "warning", `${box.name}: door opened`, at);
     if (previous.door === "open" && current.door === "closed") push("door-closed", "info", `${box.name}: door closed`, at);
 
-    const before = evaluateTemperature(previous.temperatureC, box.thresholds);
-    const after = evaluateTemperature(current.temperatureC, box.thresholds);
+    const before = evaluateBoxTemperature(previous, box.thresholds).status;
+    const afterTemperature = evaluateBoxTemperature(current, box.thresholds);
+    const after = afterTemperature.status;
     if (before !== after && after !== "unknown") {
-      const temp = formatTemperature(current.temperatureC, unit);
+      const temp = formatTemperature(afterTemperature.temperatureC, unit);
       if (after === "too-high") push("temperature-high", "critical", `${box.name}: too warm (${temp})`, at);
       else if (after === "too-low") push("temperature-low", "warning", `${box.name}: too cold (${temp})`, at);
       else if (before !== "unknown") push("temperature-normal", "info", `${box.name}: back in range (${temp})`, at);

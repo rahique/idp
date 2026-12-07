@@ -2,7 +2,7 @@ import type { TelemetrySnapshot, TimeRange } from "../domain/telemetry";
 
 /**
  * Ports (interfaces) the application depends on. Concrete adapters live in
- * `infrastructure/` (Realtime Database, mock data). Consumers only import
+ * `infrastructure/` (Realtime Database, ESP32 on the local network). Consumers only import
  * these interfaces: Dependency Inversion.
  *
  * Reading live data and querying history are separate interfaces so a

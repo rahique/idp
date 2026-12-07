@@ -10,30 +10,12 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import {
-  RiAsterisk,
-  RiBankLine,
-  RiCalendarLine,
-  RiChatAiLine,
-  RiCloseLine,
-  RiCustomerServiceLine,
-  RiHomeLine,
-  RiImageAiLine,
-  RiKanbanView2,
-  RiMegaphoneLine,
-  RiSearchLine,
-  RiSettings4Line,
-  RiSideBarFill,
-  RiUserSmileLine,
-} from "@remixicon/react";
-import { SettingsModal } from "@/components/application/settings/settings-modal";
+import { RiCloseLine, RiSearchLine, RiSideBarFill } from "@remixicon/react";
 import { ThemeToggle } from "@/components/application/theme/theme-toggle";
 import { Counter } from "@/components/base/badges/counter";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { Kbd } from "@/components/base/kbd/kbd";
 import { cx } from "@/utils/cx";
-import { DashboardTeamMenu } from "./dashboard-team-menu";
-import { DashboardUserMenu } from "./dashboard-user-menu";
 
 /**
  * Figma sources:
@@ -153,19 +135,6 @@ export interface DashboardNavItem {
 /** Kept as a name for callers that typed their `selected` prop; any key works. */
 export type DashboardNavKey = string;
 
-/** The Pro dashboard's navigation, the default set. */
-export const DASHBOARD_NAV: DashboardNavItem[] = [
-  { key: "home", label: "Home", icon: RiHomeLine, href: "/templates/dashboard", badge: 152 },
-  { key: "project-board", label: "Project board", icon: RiKanbanView2, href: "/templates/project-board" },
-  { key: "marketing", label: "Marketing", icon: RiMegaphoneLine, href: "/templates/marketing" },
-  { key: "calendar", label: "Calendar", icon: RiCalendarLine, href: "/templates/calendar" },
-  { key: "finance", label: "Finance", icon: RiBankLine, href: "/templates/finance" },
-  { key: "medical", label: "Medical Report", icon: RiAsterisk, href: "/templates/medical-profile" },
-  { key: "ai-chat", label: "AI Chat", icon: RiChatAiLine, href: "/templates/ai-chat" },
-  { key: "ai-image", label: "AI Image Generation", icon: RiImageAiLine, href: "/templates/ai-image-generation" },
-  { key: "profile", label: "Profile", icon: RiUserSmileLine, href: "/templates/ai-profile" },
-];
-
 /**
  * The primary rows. A component of its own so the closures over `collapsed`
  * and the search query live here: built inline in the sidebar, the compiler
@@ -177,18 +146,15 @@ function NavRows({
   query,
   selected,
   collapsed,
-  secondaryMatch,
 }: {
   items: DashboardNavItem[];
   query: string;
   selected: string;
   collapsed: boolean;
-  /** Whether Support or Settings matches, so "No results" only shows when nothing does. */
-  secondaryMatch: boolean;
 }) {
   const localize = useTemplateCopy();
   const shown = items.filter((item) => item.label.toLocaleLowerCase().includes(query));
-  if (shown.length === 0 && !secondaryMatch && !collapsed) {
+  if (shown.length === 0 && !collapsed) {
     return localize(<p className="px-2 py-3 text-body-regular text-text-tertiary">No results</p>);
   }
   return shown.map((item) => {
@@ -217,9 +183,8 @@ export function DashboardSidebar({
   fluid = false,
   showThemeToggle = true,
   selected = "home",
-  items = DASHBOARD_NAV,
+  items,
   flat = false,
-  showTemplateExtras = true,
   header,
   className,
 }: {
@@ -236,20 +201,16 @@ export function DashboardSidebar({
   showThemeToggle?: boolean;
   /** Which nav item shows the selected (filled blue) state. */
   selected?: DashboardNavKey;
-  /** Primary navigation rows. The Pro dashboard's set unless a screen brings its own. */
-  items?: DashboardNavItem[];
+  /** Primary navigation rows. */
+  items: DashboardNavItem[];
   /** Removes the floating panel treatment for a sidebar revealed beneath mobile content. */
   flat?: boolean;
-  /** Project change: hides the template's Support / Settings rows and team card. */
-  showTemplateExtras?: boolean;
-  /** Project change: replaces the template's demo user menu at the top. */
-  header?: ReactNode;
+  /** Project change: the account header at the top (the template's sample user menu is removed). */
+  header: ReactNode;
   className?: string;
-} = {}) {
+}) {
   const localize = useTemplateCopy();
   const [collapsedState, setCollapsed] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [suppressUserHover, setSuppressUserHover] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   const [query, setQuery] = useState("");
   const searchTriggerRef = useRef<HTMLButtonElement>(null);
@@ -257,9 +218,6 @@ export function DashboardSidebar({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const collapsed = mobile ? false : collapsedState;
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const matches = (label: string) => label.toLocaleLowerCase().includes(normalizedQuery);
-  const secondaryLabels = ["Support", "Settings"];
-  const secondaryMatch = showTemplateExtras && secondaryLabels.some(matches);
 
   const activateSearch = useCallback(() => {
     if (!mobile) setCollapsed(false);
@@ -354,16 +312,7 @@ export function DashboardSidebar({
                 : "max-w-[206px] scale-100 opacity-100",
             )}
           >
-            {header ?? <DashboardUserMenu
-              collapsed={collapsed}
-              suppressHover={suppressUserHover}
-              onHoverSuppressionEnd={() => setSuppressUserHover(false)}
-              avatarClassName={
-                flat
-                  ? "bg-background-tertiary-default dark:bg-background-secondary-default"
-                  : undefined
-              }
-            />}
+            {header}
           </div>
           {mobile && flat ? (
             <div
@@ -434,7 +383,6 @@ export function DashboardSidebar({
                 const isExpanding = collapsedState;
                 if (!isExpanding) deactivateSearch(false);
                 setCollapsed(!collapsedState);
-                setSuppressUserHover(isExpanding);
               }}
               className={cx(
                 "cursor-pointer text-foreground-icon-secondary transition-transform duration-300 ease-in-out",
@@ -518,7 +466,6 @@ export function DashboardSidebar({
               query={normalizedQuery}
               selected={selected}
               collapsed={collapsed}
-              secondaryMatch={secondaryMatch}
             />
           </nav>
         </div>
@@ -534,37 +481,8 @@ export function DashboardSidebar({
               className={flat ? "!bg-background-secondary-default" : undefined}
             />
           ))}
-        {/* Secondary nav */}
-        {showTemplateExtras && (
-        <nav className="flex w-full flex-col gap-1">
-          {matches("Support") && (
-            <NavItem icon={RiCustomerServiceLine} label="Support" collapsed={collapsed} />
-          )}
-          {matches("Settings") && (
-            <NavItem
-              icon={RiSettings4Line}
-              label="Settings"
-              collapsed={collapsed}
-              onClick={() => setSettingsOpen(true)}
-            />
-          )}
-        </nav>
-        )}
-
-        {/* Team card → opens the profile menu next to the sidebar */}
-        {showTemplateExtras && (
-        <DashboardTeamMenu
-          collapsed={collapsed}
-          className={flat ? "!bg-background-secondary-default" : undefined}
-        />
-        )}
       </div>
 
-      <SettingsModal
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        planArtSrc="/templates/settings-plan-art.png"
-      />
     </aside>
   ));
 }

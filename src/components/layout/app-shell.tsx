@@ -16,7 +16,6 @@ function NavSidebar({ selected, mobile, onClose }: { selected?: string; mobile?:
     <DashboardSidebar
       items={NAV_ITEMS}
       selected={selected ?? ""}
-      showTemplateExtras={false}
       header={<AccountHeader />}
       mobile={mobile}
       onClose={onClose}

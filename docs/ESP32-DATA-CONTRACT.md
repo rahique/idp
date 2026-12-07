@@ -20,6 +20,7 @@ The ESP32 must sign in with its own Firebase Auth account (email/password). The 
 ```json
 {
   "temperature": 4.2,
+  "temperatures": [4.1, 4.2, null, 3.9, 4.0],
   "doorOpen": false,
   "shelfFilled": true,
   "compartmentsFilled": { "0-0": true, "0-1": false, "1-2": null },
@@ -31,11 +32,12 @@ The ESP32 must sign in with its own Firebase Auth account (email/password). The 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `timestamp` | number | **yes** | When the sensor took the reading, as **Unix seconds**. Keep the original time when uploading buffered readings later. |
-| `temperature` | number or null | no | °C |
+| `temperature` | number or null | no | °C. With several probes, the warmest one |
+| `temperatures` | array of number or null | no | One value per probe in the box, probe 1 first, in °C. `null` = that probe gave no reading. The dashboard checks every probe against the range: the box is too warm if any probe is above it, too cold if any is below it. |
 | `doorOpen` | boolean | no | `true` = open |
 | `shelfFilled` | boolean | no | One sensor for the whole shelf |
 | `compartmentsFilled` | object | no | One sensor per compartment. Keys are `"row-column"` counted from 0 (`"1-2"` is compartment **B3** in the Shelf Builder). `null` means no reading. |
-| `tempWarning` | `"low"` / `"high"` / `"none"` | no | The device's own threshold warning. The dashboard also checks its own range. |
+| `tempWarning` | `"low"` / `"high"` / `"none"` | no | The device's own threshold warning, over every probe (`"high"` wins over `"low"`). The dashboard also checks its own range. |
 
 **Missing fields:**
 - A field that's left out shows as "No data" or "Unknown". It is never treated as empty or closed.

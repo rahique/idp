@@ -77,7 +77,7 @@ function PairBoxForm({ onDone }: { onDone: () => void }) {
       <ModalHeader
         icon={RiLink}
         title="Connect a box"
-        description="Enter the pairing code from the label on the box, e.g. FRIDGE-A1B2-7K9P2Q, then set up its shelf."
+        description="Enter the pairing code shown on the box's display (or on its label), e.g. FRIDGE-A1B2-7K9P2Q, then set up its shelf."
       />
       {/* The body scrolls on short screens so the footer buttons always stay visible. */}
       <div className="relative min-h-0">

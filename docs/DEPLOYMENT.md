@@ -1,6 +1,6 @@
 # Deploying IDP Fridge
 
-This guide takes the dashboard from demo mode to real data on the internet. It assumes the Firebase project doesn't exist yet. Each step says how to check that it worked.
+This guide takes the dashboard from local device mode (one ESP32 on your network) to Firebase and the internet. It assumes the Firebase project doesn't exist yet. Each step says how to check that it worked.
 
 ## 1. Create the Firebase project
 
@@ -50,7 +50,7 @@ npm run dev
 
 **Check:**
 - `http://localhost:3000/api/health` shows `"dataSource":"firebase","adminConfigured":true`.
-- The demo banner is gone, and `/login` signs you in with your own account.
+- The "Live readings straight from the ESP32" banner is gone, and `/login` signs you in with your own account.
 
 ## 4. Register each box
 

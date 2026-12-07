@@ -28,6 +28,7 @@ const perCompartment = (compartments: Record<string, ShelfState>): ShelfReading 
 const snapshot = (overrides: Partial<TelemetrySnapshot> = {}): TelemetrySnapshot => ({
   boxId: box.id,
   temperatureC: 5,
+  probesC: [],
   door: "closed",
   shelves: [shelfOnly("filled")],
   deviceWarning: "none",
