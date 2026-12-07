@@ -26,8 +26,10 @@ export type DeviceTemperatureWarning = "too-low" | "too-high" | "none";
 
 export interface TelemetrySnapshot {
   boxId: string;
-  /** Temperature in degrees Celsius; `null` when the sensor reported nothing. */
+  /** Temperature in degrees Celsius; `null` when the sensor reported nothing. With several probes, the warmest. */
   temperatureC: number | null;
+  /** Every probe in the box, in the device's order (probe 1 first); `null` = that probe gave no reading. Empty with one sensor. */
+  probesC: (number | null)[];
   door: DoorState;
   /** Occupancy per shelf slot (index 0 = first shelf). */
   shelves: ShelfReading[];

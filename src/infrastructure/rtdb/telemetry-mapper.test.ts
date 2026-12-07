@@ -14,11 +14,18 @@ describe("mapRawTelemetry", () => {
     ).toEqual({
       boxId: "FRIDGE-A1B2",
       temperatureC: 4.2,
+      probesC: [],
       door: "open",
       shelves: [{ state: "empty", compartments: {} }],
       deviceWarning: "too-high",
       recordedAt: 1_795_600_000_000,
     });
+  });
+
+  it("keeps every temperature probe in order", () => {
+    expect(
+      mapRawTelemetry("b", { temperature: 6.1, temperatures: [4.2, 6.1, null], timestamp: 1 }),
+    ).toMatchObject({ temperatureC: 6.1, probesC: [4.2, 6.1, null] });
   });
 
   it("marks missing sensors as unknown", () => {

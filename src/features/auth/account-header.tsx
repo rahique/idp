@@ -11,11 +11,11 @@ import { useAuth } from "./auth-provider";
 export function AccountHeader() {
   const { user, signOut } = useAuth();
   const email = user?.email ?? "";
-  const label = dataSource === "mock" ? "Demo mode" : email;
+  const label = dataSource === "device" ? "Local ESP32" : email;
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <Avatar size="sm" initials={(email[0] ?? "?").toUpperCase()} />
+      <Avatar size="sm" initials={dataSource === "device" ? "L" : (email[0] ?? "?").toUpperCase()} />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body-medium text-text-primary">{APP_NAME}</span>
         <span className="truncate text-caption-1-regular text-text-tertiary">{label}</span>

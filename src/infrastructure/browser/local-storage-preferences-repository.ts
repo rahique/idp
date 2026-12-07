@@ -3,7 +3,7 @@ import type { PreferencesRepository } from "@/core/ports/preferences";
 import type { Observer, Unsubscribe } from "@/core/ports/telemetry";
 import { parseStoredPreferences } from "../serialization/preferences-schema";
 
-/** Demo-mode preferences, kept in this browser across sessions. */
+/** Device-mode preferences (no Firebase), kept in this browser across sessions. */
 export class LocalStoragePreferencesRepository implements PreferencesRepository {
   private observers = new Set<Observer<UserPreferences | null>>();
 

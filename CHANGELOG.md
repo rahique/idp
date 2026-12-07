@@ -4,6 +4,26 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- `firmware/`: ESP32 firmware project (PlatformIO + Arduino). One library per module (sensors, WiFi, NTP, Firebase auth and database client, LittleFS offline buffer, sync service), a thin `src/main.cpp`, and host-side unit tests for the reading format and device ID.
+- `firmware/WIRING.md`: how to connect the temperature probe, door switch and compartment sensors, plus which ESP32 pins are safe, power, and troubleshooting.
+- Local test mode without Firebase: the firmware serves its readings at `http://<board>/api/reading` (`LocalApi`), and the dashboard reads them with `NEXT_PUBLIC_DATA_SOURCE=device` and `NEXT_PUBLIC_DEVICE_URL`.
+- Firmware: SSD1306 OLED display (`Display`) showing the temperature and the board's IP address.
+
+- Five temperature probes per box (DS18B20s sharing GPIO 21). The firmware sends every probe (`temperatures`, probe order fixed by serial number) and the warmest as `temperature`. The dashboard lists each probe on the box page, draws one line per probe, and alerts if any probe is out of range.
+- Pairing without Firebase: the board has its own pairing secret (from `secrets.h`, or generated once and kept in flash), shows its full code on the display and in the serial log, and checks codes itself (`GET /api/pair`, 5 tries then a 1-minute lock). `npm run provision -- --secret` reuses that secret when registering the box in Firebase.
+
+### Removed
+- Demo mode and all generated data (`NEXT_PUBLIC_DATA_SOURCE=mock`, the demo boxes and readings). `device` is now the default data source.
+- Unused BoardUI template parts with sample content: settings modal (sample files, tools, plans), team and user menus with sample people, stat cards, and their images.
+- The browser smoke test (`npm run e2e`, `playwright-core`): it was built on the demo boxes and data.
+
+### Fixed
+- Connecting a box was rejected in device mode: nothing showed the full pairing code, so only the box ID could be entered. The code is now on the board's display, and typing just the box ID explains what is missing.
+
+### Changed
+- Firmware: temperature probe on GPIO 21. Door switch and compartment sensors set to "not connected" until they are wired, so they show as unknown instead of false values. The Firebase upload is off for now (`kCloudUploadEnabled`), and readings are taken every 5 s while it is.
+
 ## [0.7.1] - 2026-11-25
 
 ### Added

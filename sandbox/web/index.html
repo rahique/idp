@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sandbox · Fridge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Fridge sandbox</h1>
+    <span id="status" class="status">Not connected</span>
+  </header>
+
+  <main>
+    <form id="settings" class="settings">
+      <label>Database URL
+        <input name="dbUrl" type="url" placeholder="https://your-project-default-rtdb.europe-west1.firebasedatabase.app" required>
+      </label>
+      <label>Box ID
+        <input name="deviceId" placeholder="FRIDGE-A1B2" required>
+      </label>
+      <label>Auth token <small>(optional)</small>
+        <input name="auth" placeholder="Only if the database is not in test mode">
+      </label>
+      <button type="submit">Connect</button>
+    </form>
+
+    <section class="now">
+      <div>
+        <p class="label">Temperature</p>
+        <p id="temperature" class="big">--</p>
+        <p id="warning" class="warning"></p>
+      </div>
+      <div class="meta">
+        <p class="label">Last reading</p>
+        <p id="age">--</p>
+        <p id="time" class="muted"></p>
+      </div>
+    </section>
+
+    <section class="tiles">
+      <div class="tile"><p class="label">Door</p><p id="door" class="value">--</p></div>
+      <div class="tile"><p class="label">Shelf</p><p id="shelf" class="value">--</p></div>
+    </section>
+
+    <section id="probes-section" hidden>
+      <h2>Probes</h2>
+      <ol id="probes" class="probes"></ol>
+    </section>
+
+    <section>
+      <h2>Last readings</h2>
+      <svg id="chart" class="chart" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Temperature history"></svg>
+      <p id="legend" class="legend"></p>
+    </section>
+
+    <p id="error" class="error" role="alert"></p>
+  </main>
+
+  <script src="main.js"></script>
+</body>
+</html>

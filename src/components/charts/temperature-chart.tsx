@@ -2,6 +2,7 @@
 
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ReferenceArea,
@@ -15,9 +16,26 @@ import { toDisplayTemperature, type TemperatureUnit } from "@/core/services/unit
 export interface TemperaturePoint {
   at: number;
   temperatureC: number | null;
+  /** One value per probe (probe 1 first). Empty for a single sensor. */
+  probesC?: (number | null)[];
 }
 
-/** Temperature line with the acceptable band shaded. Purely presentational. */
+/** Colors for the probe lines, cycling past five. */
+const SERIES_COLORS = [
+  "var(--color-chart-1)",
+  "var(--color-chart-2)",
+  "var(--color-chart-3)",
+  "var(--color-chart-4)",
+  "var(--color-chart-5)",
+];
+
+const round = (value: number | null | undefined, unit: TemperatureUnit) =>
+  value === null || value === undefined ? null : Math.round(toDisplayTemperature(value, unit) * 10) / 10;
+
+/**
+ * Temperature with the acceptable band shaded: one line per probe when the box has
+ * several, otherwise a single line. Purely presentational.
+ */
 export function TemperatureChart({
   points,
   minC,
@@ -32,10 +50,21 @@ export function TemperatureChart({
   unit?: TemperatureUnit;
   formatTick: (epochMs: number) => string;
 }) {
-  const shown = points.map((point) => ({
-    at: point.at,
-    temperature: point.temperatureC === null ? null : Math.round(toDisplayTemperature(point.temperatureC, unit) * 10) / 10,
-  }));
+  const probeCount = Math.max(0, ...points.map((point) => point.probesC?.length ?? 0));
+  const series =
+    probeCount > 1
+      ? Array.from({ length: probeCount }, (_, index) => ({ key: `probe${index}`, label: `Probe ${index + 1}` }))
+      : [{ key: "temperature", label: "Temperature" }];
+
+  const shown = points.map((point) => {
+    const row: Record<string, number | null> = { at: point.at };
+    if (probeCount > 1) {
+      for (let index = 0; index < probeCount; index++) row[`probe${index}`] = round(point.probesC?.[index], unit);
+    } else {
+      row.temperature = round(point.temperatureC, unit);
+    }
+    return row;
+  });
 
   return (
     <div className="h-72 w-full">
@@ -55,21 +84,26 @@ export function TemperatureChart({
           <YAxis unit="°" stroke="var(--color-text-tertiary)" tickLine={false} axisLine={false} fontSize={12} />
           <Tooltip
             labelFormatter={(value) => formatTick(Number(value))}
-            formatter={(value) => [`${Number(value).toFixed(1)} °${unit}`, "Temperature"]}
+            formatter={(value, name) => [`${Number(value).toFixed(1)} °${unit}`, name]}
             contentStyle={{
               background: "var(--color-background-primary-default)",
               border: "1px solid var(--color-border-button-default)",
               borderRadius: 12,
             }}
           />
-          <Line
-            dataKey="temperature"
-            stroke="var(--color-chart-1)"
-            strokeWidth={2}
-            dot={false}
-            connectNulls={false}
-            isAnimationActive={false}
-          />
+          {series.length > 1 && <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />}
+          {series.map((line, index) => (
+            <Line
+              key={line.key}
+              dataKey={line.key}
+              name={line.label}
+              stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
+              strokeWidth={2}
+              dot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+          ))}
         </LineChart>
       </ResponsiveContainer>
     </div>

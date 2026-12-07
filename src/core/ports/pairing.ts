@@ -3,8 +3,8 @@ import type { BoxSetup } from "../domain/pairing";
 
 /**
  * Client-side port for linking and unlinking boxes. In Firebase mode this
- * calls our API (the claim must be checked server-side); in mock mode it
- * updates the in-memory boxes.
+ * calls our API (the claim must be checked server-side); in device mode the
+ * board on the local network checks the code itself.
  */
 export interface BoxPairing {
   pair(code: string, setup: BoxSetup): Promise<{ boxId: string }>;

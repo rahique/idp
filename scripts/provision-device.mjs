@@ -6,7 +6,11 @@
  *   node scripts/provision-device.mjs                         # new ID + code, dry run
  *   node scripts/provision-device.mjs --device FRIDGE-A1B2    # use the ESP32's own ID
  *   node scripts/provision-device.mjs --device FRIDGE-A1B2 --device-uid <firebase uid> --write
+ *   node scripts/provision-device.mjs --device FRIDGE-A1B2 --secret 7K9P2Q   # keep the board's own code
  *
+ * --secret      Use this secret instead of a new one. The firmware shows its pairing code
+ *               (FRIDGE-A1B2-<secret>) on its display; pass that secret so the code on the
+ *               display keeps working once the box is registered in Firebase.
  * --device-uid  Firebase Auth UID the ESP32 signs in as; the security rules only let
  *               that account write devices/{deviceId} (see docs/DEPLOYMENT.md).
  * --write       Store deviceClaims/{deviceId}. Needs FIREBASE_SERVICE_ACCOUNT_BASE64 and
@@ -22,6 +26,7 @@ const { values } = parseArgs({
   options: {
     device: { type: "string" },
     "device-uid": { type: "string" },
+    secret: { type: "string" },
     prefix: { type: "string", default: "FRIDGE" },
     write: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
@@ -29,7 +34,7 @@ const { values } = parseArgs({
 });
 
 if (values.help) {
-  console.log("Usage: node scripts/provision-device.mjs [--device ID] [--device-uid UID] [--prefix FRIDGE] [--write]");
+  console.log("Usage: node scripts/provision-device.mjs [--device ID] [--secret XXXXXX] [--device-uid UID] [--prefix FRIDGE] [--write]");
   process.exit(0);
 }
 
@@ -39,7 +44,11 @@ if (!DEVICE_ID_PATTERN.test(deviceId)) {
   process.exit(1);
 }
 
-const secret = generateSecret();
+const secret = (values.secret ?? generateSecret()).toUpperCase();
+if (!/^[A-Z0-9]{6}$/.test(secret)) {
+  console.error(`Secret "${secret}" must be 6 letters or digits, like the end of FRIDGE-A1B2-7K9P2Q.`);
+  process.exit(1);
+}
 const claim = buildClaim(secret, values["device-uid"]);
 
 console.log(`Device ID     ${deviceId}`);
