@@ -1,0 +1,6 @@
+esp32/.pio/
+esp32/sdkconfig.*
+!esp32/sdkconfig.defaults
+esp32/src/secrets.h
+esp32/build.log
+.vscode/settings.json

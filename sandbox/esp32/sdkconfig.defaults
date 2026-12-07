@@ -1,0 +1,5 @@
+# HTTPS (TLS handshake) runs in the main task and needs more stack than the default.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Trusted root certificates, so Firebase's certificate is verified.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
