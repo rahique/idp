@@ -1,7 +1,8 @@
 #pragma once
 // Firebase Auth email/password sign-in over REST, with token refresh
 // (docs/ESP32-INTEGRATION.md step 6). The ID token lives 1 hour; it is renewed
-// 5 minutes before it expires.
+// 5 minutes before it expires. With an empty API key nothing is signed in, which
+// only works while the database is in test mode.
 
 #include <Arduino.h>
 
@@ -9,6 +10,8 @@ class FirebaseAuth {
  public:
   FirebaseAuth(const char* apiKey, const char* email, const char* password);
 
+  // False when no API key is set: requests are then sent without a token.
+  bool enabled() const { return apiKey_[0] != '\0'; }
   // Makes sure a usable token exists, signing in or refreshing as needed.
   bool ensureValid();
   const String& idToken() const { return idToken_; }

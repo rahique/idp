@@ -23,6 +23,8 @@ const reading = (at: number, overrides: Partial<TelemetrySnapshot> = {}): Teleme
   boxId: "a",
   temperatureC: 5,
   probesC: [],
+  humidityPct: null,
+  airTemperatureC: null,
   door: "closed",
   shelves: [filled],
   deviceWarning: "none",

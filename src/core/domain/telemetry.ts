@@ -30,6 +30,10 @@ export interface TelemetrySnapshot {
   temperatureC: number | null;
   /** Every probe in the box, in the device's order (probe 1 first); `null` = that probe gave no reading. Empty with one sensor. */
   probesC: (number | null)[];
+  /** Relative humidity in the box (0-100 %); `null` without a humidity sensor. */
+  humidityPct: number | null;
+  /** The humidity sensor's own air temperature. Shown only: alerts use `temperatureC` and `probesC`. */
+  airTemperatureC: number | null;
   door: DoorState;
   /** Occupancy per shelf slot (index 0 = first shelf). */
   shelves: ShelfReading[];

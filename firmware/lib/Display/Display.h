@@ -6,11 +6,12 @@
 #include <Adafruit_SSD1306.h>
 #include <Arduino.h>
 
+#include "I2cBus.h"
 #include "Reading.h"
 
 class Display {
  public:
-  Display(uint8_t sdaPin, uint8_t sclPin, uint8_t i2cAddress);
+  Display(I2cBus& bus, uint8_t i2cAddress);
 
   bool begin();
   // Shown on the bottom line of every screen once known.
@@ -22,8 +23,7 @@ class Display {
  private:
   void frame(const String& address);
 
-  uint8_t sdaPin_;
-  uint8_t sclPin_;
+  I2cBus& bus_;
   uint8_t address_;
   Adafruit_SSD1306 oled_;
   bool ready_ = false;

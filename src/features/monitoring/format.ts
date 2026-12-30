@@ -4,6 +4,9 @@ const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "mediu
 export const formatTime = (epochMs: number) => timeFormatter.format(epochMs);
 export const formatDateTime = (epochMs: number) => dateTimeFormatter.format(epochMs);
 
+/** e.g. "55 %"; "--" without a humidity sensor. */
+export const formatHumidity = (percent: number | null) => (percent === null ? "--" : `${Math.round(percent)} %`);
+
 /** Number of temperature probes the box reports (0 or 1 = a single sensor). */
 export const probeCount = (snapshot: { probesC: (number | null)[] } | null) => snapshot?.probesC.length ?? 0;
 

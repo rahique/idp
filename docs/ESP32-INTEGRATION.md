@@ -22,7 +22,7 @@ The ESP32 only **writes** these two places. It never reads the dashboard's data,
 Every box has one ID, used everywhere: firmware, Firebase, the pairing code and the dashboard.
 
 - Format: **uppercase letters, a dash, then 4 letters or digits**, e.g. `FRIDGE-A1B2`.
-- You can derive it from the chip, e.g. the last 4 hex digits of `ESP.getEfuseMac()` in uppercase, or choose it yourself.
+- Choose it yourself, or leave `DEVICE_ID` empty: the firmware then uses the last two bytes of the WiFi MAC address and prints the ID at boot.
 - The same ID must be used in step 3 (provisioning) and in the firmware.
 
 **Check:** the ID matches `^[A-Z]+-[A-Z0-9]{4}$`.
@@ -95,7 +95,7 @@ while ((now = time(nullptr)) < 1700000000) delay(200); // wait until the clock i
 ```
 
 - Use **UTC Unix time in seconds** (`time(nullptr)`). The dashboard converts it to local time.
-- **Don't store readings until the clock is set.** If the ESP32 can start with no internet, add a DS3231 real-time clock module, or it can't timestamp readings correctly.
+- **Don't store readings until the clock is set.** With a DS3231 clock module the firmware can also start without internet; without one it waits for the first connection.
 
 **Check:** `time(nullptr)` prints a value around `17xxxxxxxx`.
 
@@ -127,7 +127,7 @@ grant_type=refresh_token&refresh_token=<refreshToken>
 
 The response holds a new `id_token` and `refresh_token`.
 
-For HTTPS on the ESP32, use `WiFiClientSecure`. Install the Google root certificates, or call `setInsecure()` for a first test only.
+For HTTPS on the ESP32, use `WiFiClientSecure`. The firmware verifies against the root certificates that ship with the ESP32 core.
 
 **Check:** the sign-in returns HTTP 200 with an `idToken`.
 
@@ -139,6 +139,9 @@ For HTTPS on the ESP32, use `WiFiClientSecure`. Install the Google root certific
 {
   "timestamp": 1795600000,
   "temperature": 4.2,
+  "temperatures": [4.1, 4.2, null, 3.9, 4.0],
+  "airTemperature": 4.6,
+  "humidity": 55.2,
   "doorOpen": false,
   "shelfFilled": true,
   "tempWarning": "none"
@@ -149,6 +152,8 @@ For HTTPS on the ESP32, use `WiFiClientSecure`. Install the Google root certific
 |---|---|---|
 | `timestamp` | **yes** | Unix seconds (UTC) when the sensors were read |
 | `temperature` | no | °C as a number (`4.2`), or `null` if the sensor failed |
+| `temperatures` | no | One value per probe, probe 1 first; `null` for a probe that failed. `temperature` is then the warmest |
+| `airTemperature`, `humidity` | no | From the DHT22: °C and % |
 | `doorOpen` | no | `true` = open, `false` = closed |
 | `shelfFilled` | no | Use this if there is **one sensor for the whole shelf** |
 | `compartmentsFilled` | no | Use this if there is **one sensor per compartment** (see below) |

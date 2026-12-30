@@ -8,14 +8,14 @@
 namespace config {
 
 // ---- Where readings go -----------------------------------------------------
-// Firebase upload. Off while testing against the dashboard over the local
-// network (NEXT_PUBLIC_DATA_SOURCE=device); turn on once the database is set up.
-constexpr bool kCloudUploadEnabled = false;
+// Firebase upload: every reading goes to the Realtime Database set in secrets.h.
+// Set to false to test without Firebase: the dashboard then reads the board over the
+// local network instead (NEXT_PUBLIC_DATA_SOURCE=device).
+constexpr bool kCloudUploadEnabled = true;
 
-// Local HTTP API on port 80: GET /api/reading and /api/readings, read by the
-// dashboard's "device" data source. Read-only and unauthenticated: anyone on
-// the same network can read the sensor values. Turn off for production.
-constexpr bool kLocalApiEnabled = true;
+// Local HTTP API on port 80, read by the dashboard's "device" data source. Anyone on
+// the same network can read the sensor values, so it is only on without Firebase.
+constexpr bool kLocalApiEnabled = !kCloudUploadEnabled;
 constexpr uint16_t kLocalApiPort = 80;
 // Recent readings kept in RAM for the dashboard's history chart
 // (120 x 5 s = the last 10 minutes when only the local API is used).
@@ -43,34 +43,49 @@ constexpr uint32_t kWifiRetryIntervalMs = 10UL * 1000UL;
 constexpr uint8_t kOneWirePin = 21;
 constexpr uint8_t kTempProbeCount = 5;  // at most 8
 
+// DHT22 humidity and air temperature sensor.
+constexpr int8_t kAirSensorPin = 4;
+
 // Door reed switch to GND, using the internal pull-up. Magnet at the door is
 // closed = switch closed = LOW, so HIGH means the door is open.
-// Planned pin: 27. -1 until the switch is wired, so the dashboard shows "Unknown"
-// instead of reading a floating pin as "open".
-constexpr int8_t kDoorPin = -1;
+constexpr int8_t kDoorPin = 27;
 constexpr uint8_t kDoorOpenLevel = 1;
 
-// Shelf compartment sensors (e.g. IR obstacle sensors), one pin per
-// compartment in row-major order: A1, A2, A3, B1, B2, B3.
-// Use -1 for a compartment with no sensor; it is reported as null (no reading).
-// Rows and columns must match the grid drawn in the Shelf Builder (max 10x10).
-// Planned pins: {32, 33, 25, 26, 14, 13}. All -1 until the sensors are wired.
-constexpr uint8_t kShelfRows = 2;
-constexpr uint8_t kShelfCols = 3;
-constexpr int8_t kShelfPins[kShelfRows * kShelfCols] = {-1, -1, -1, -1, -1, -1};
-// Level read when an item blocks the sensor (compartment filled).
+// Shelf sensors: HW-488 (KY-032) IR obstacle sensors, OUT pin, LOW = something there.
+// One sensor (1 x 1) reports the whole shelf as filled or empty, whatever grid is drawn in
+// the Shelf Builder. For one sensor per compartment, set rows and columns to match that
+// grid (max 10x10) and list the pins row by row: A1, A2, A3, B1, ... Use -1 for a
+// compartment without a sensor.
+constexpr uint8_t kShelfRows = 1;
+constexpr uint8_t kShelfCols = 1;
+constexpr int8_t kShelfPins[kShelfRows * kShelfCols] = {32};
+// Level read when an item blocks the sensor (filled).
 constexpr uint8_t kShelfFilledLevel = 0;
+// The sensors' EN pin (planned: 33). -1 = EN not connected, jumper left on the module.
+// REMOVE THE JUMPER before wiring EN and setting this: the jumper ties EN to 3V3, and
+// this pin pulls EN to GND. See WIRING.md for when you need it.
+constexpr int8_t kShelfEnablePin = -1;
 
 constexpr uint32_t kDebounceMs = 80;
 
-// SSD1306 OLED, 128x64, I2C. Shows the temperature and the dashboard address.
-// Set kDisplayEnabled = false if no display is connected.
-constexpr bool kDisplayEnabled = true;
-constexpr uint8_t kDisplaySdaPin = 23;
-constexpr uint8_t kDisplaySclPin = 22;
-constexpr uint8_t kDisplayI2cAddress = 0x3C;
+// I2C bus shared by the DS3231 clock, the 16x2 LCD and the OLED. Parts that aren't
+// connected are skipped at boot (the serial log lists what was found).
+constexpr uint8_t kI2cSdaPin = 23;
+constexpr uint8_t kI2cSclPin = 22;
+constexpr uint8_t kOledI2cAddress = 0x3C;  // SSD1306, 128x64
+constexpr uint32_t kLcdPageMs = 3000;      // the LCD turns its page this often
 
-// ---- Temperature limits for the device's own tempWarning ------------------
+// ---- LEDs and buzzer --------------------------------------------------------
+// Green = all fine. Red = door open or no temperature. Red blinking + beeps =
+// temperature out of range, or the door left open longer than kDoorOpenAlarmMs.
+constexpr int8_t kGreenLedPin = 18;
+constexpr int8_t kRedLedPin = 19;
+constexpr int8_t kBuzzerPin = 25;  // through a transistor, see WIRING.md; -1 = silent
+constexpr uint8_t kBuzzerOnLevel = 1;
+constexpr uint32_t kDoorOpenAlarmMs = 60UL * 1000UL;
+
+// ---- Temperature limits for the device's own tempWarning, LEDs and buzzer ---
+// Not linked to the range set in the dashboard: change both.
 constexpr float kTempMinC = 2.0f;
 constexpr float kTempMaxC = 8.0f;
 

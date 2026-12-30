@@ -23,8 +23,9 @@ import { usePreferences, useTemperatureFormat } from "@/features/settings/hooks/
 import { ShelfGridCanvas } from "@/features/shelves/components/shelf-grid-canvas";
 import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chips";
 import { useNow } from "@/hooks/use-now";
+import { cx } from "@/utils/cx";
 import { toBoxViewModel } from "../box-view-model";
-import { formatDateTime, formatTime, probeCount, probeSummary } from "../format";
+import { formatDateTime, formatHumidity, formatTime, probeCount, probeSummary } from "../format";
 import { evaluateTemperature } from "@/core/services/temperature-status";
 import { useLatestTelemetry } from "../hooks/use-latest-telemetry";
 import { useTelemetryHistory } from "../hooks/use-telemetry-history";
@@ -65,6 +66,7 @@ function BoxDetailContent({ box }: { box: Box }) {
   const view = toBoxViewModel(box, latest.data, now);
   const formatTemperature = useTemperatureFormat();
   const { preferences } = usePreferences();
+  const hasHumidity = view.snapshot !== null && view.snapshot.humidityPct !== null;
 
   return (
     <>
@@ -84,7 +86,7 @@ function BoxDetailContent({ box }: { box: Box }) {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={cx("grid gap-4 sm:grid-cols-2", hasHumidity ? "lg:grid-cols-3 2xl:grid-cols-5" : "xl:grid-cols-4")}>
         <Board title="Temperature">
           <p className="text-title-1-semibold text-text-primary">{formatTemperature(view.temperatureC)}</p>
           {probeCount(view.snapshot) > 1 && (
@@ -97,6 +99,16 @@ function BoxDetailContent({ box }: { box: Box }) {
             </span>
           </div>
         </Board>
+        {view.snapshot && hasHumidity && (
+          <Board title="Humidity">
+            <p className="text-title-1-semibold text-text-primary">{formatHumidity(view.snapshot.humidityPct)}</p>
+            {view.snapshot.airTemperatureC !== null && (
+              <span className="text-caption-1-regular text-text-tertiary">
+                Air {formatTemperature(view.snapshot.airTemperatureC)}
+              </span>
+            )}
+          </Board>
+        )}
         <Board title="Door">
           <StatusChip kind="door" value={view.snapshot?.door ?? "unknown"} />
         </Board>

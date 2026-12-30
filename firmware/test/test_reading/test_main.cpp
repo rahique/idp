@@ -3,7 +3,9 @@
 
 #include <string>
 
+#include "AlarmPolicy.h"
 #include "DeviceId.h"
+#include "LcdText.h"
 #include "Reading.h"
 
 using namespace fridge;
@@ -46,6 +48,8 @@ void test_missing_sensors_are_left_out() {
   JsonDocument doc = parse(toJson(r));
   TEST_ASSERT_EQUAL_UINT32(1795600000, doc["timestamp"].as<uint32_t>());
   TEST_ASSERT_TRUE(doc["temperature"].isNull());
+  TEST_ASSERT_TRUE(doc["humidity"].isNull());
+  TEST_ASSERT_TRUE(doc["airTemperature"].isNull());
   TEST_ASSERT_TRUE(doc["doorOpen"].isNull());
   TEST_ASSERT_TRUE(doc["shelfFilled"].isNull());
   TEST_ASSERT_TRUE(doc["compartmentsFilled"].isNull());
@@ -148,6 +152,69 @@ void test_pairing_code() {
   TEST_ASSERT_FALSE(pairingSecretMatches("", "7K9P2Q"));
 }
 
+void test_air_and_single_shelf_sensor() {
+  Reading r;
+  r.timestamp = 1;
+  r.setTemperature(4.0f, 2.0f, 8.0f);
+  r.setAir(12.34f, 56.78f);
+  r.setShelf(true);
+
+  JsonDocument doc = parse(toJson(r));
+  TEST_ASSERT_FLOAT_WITHIN(0.001, 12.3, doc["airTemperature"].as<float>());
+  TEST_ASSERT_FLOAT_WITHIN(0.001, 56.8, doc["humidity"].as<float>());
+  TEST_ASSERT_TRUE(doc["shelfFilled"].as<bool>());
+  TEST_ASSERT_TRUE(doc["compartmentsFilled"].isNull());
+  TEST_ASSERT_EQUAL_STRING("none", doc["tempWarning"].as<const char*>());  // air doesn't count
+}
+
+void test_alarm_levels() {
+  AlarmPolicy policy(60000);
+  Reading r;
+  TEST_ASSERT_TRUE(policy.evaluate(r, false, 0) == AlarmLevel::Warning);  // no temperature
+  r.setTemperature(4.0f, 2.0f, 8.0f);
+  TEST_ASSERT_TRUE(policy.evaluate(r, false, 0) == AlarmLevel::Ok);
+  r.setTemperature(9.0f, 2.0f, 8.0f);
+  TEST_ASSERT_TRUE(policy.evaluate(r, false, 0) == AlarmLevel::Alarm);
+  r.setTemperature(1.0f, 2.0f, 8.0f);
+  TEST_ASSERT_TRUE(policy.evaluate(r, false, 0) == AlarmLevel::Alarm);
+}
+
+void test_door_left_open_becomes_an_alarm() {
+  AlarmPolicy policy(60000);
+  Reading r;
+  r.setTemperature(4.0f, 2.0f, 8.0f);
+  const uint32_t start = 0xFFFFFFFFu - 1000u;  // just before millis() wraps
+  TEST_ASSERT_TRUE(policy.evaluate(r, true, start) == AlarmLevel::Warning);
+  TEST_ASSERT_TRUE(policy.evaluate(r, true, start + 59999u) == AlarmLevel::Warning);
+  TEST_ASSERT_TRUE(policy.evaluate(r, true, start + 60000u) == AlarmLevel::Alarm);
+  TEST_ASSERT_TRUE(policy.evaluate(r, false, start + 60001u) == AlarmLevel::Ok);
+  TEST_ASSERT_TRUE(policy.evaluate(r, true, start + 60002u) == AlarmLevel::Warning);  // counts from zero again
+}
+
+void test_lcd_pages() {
+  Reading r;
+  r.setTemperature(12.4f, 2.0f, 8.0f);
+  r.setAir(4.5f, 100.0f);
+  r.setDoor(true);
+  r.setShelf(false);
+  std::vector<LcdPage> pages = lcdPages(r, "192.168.100.100", "FRIDGE-A1B2-7K9P2Q");
+  TEST_ASSERT_EQUAL_UINT(4, pages.size());
+  TEST_ASSERT_EQUAL_STRING("12.4C TOO WARM", pages[0].top.c_str());
+  TEST_ASSERT_EQUAL_STRING("Hum 100% 4.5C", pages[0].bottom.c_str());
+  TEST_ASSERT_EQUAL_STRING("Door: OPEN", pages[1].top.c_str());
+  TEST_ASSERT_EQUAL_STRING("Shelf: EMPTY", pages[1].bottom.c_str());
+  TEST_ASSERT_EQUAL_STRING("Code FRIDGE-A1B2", pages[2].top.c_str());
+  TEST_ASSERT_EQUAL_STRING("    -7K9P2Q", pages[2].bottom.c_str());
+  for (const LcdPage& page : pages) {
+    TEST_ASSERT_TRUE(page.top.size() <= kLcdColumns);
+    TEST_ASSERT_TRUE(page.bottom.size() <= kLcdColumns);
+  }
+
+  TEST_ASSERT_EQUAL_UINT(3, lcdPages(Reading(), "No WiFi", "FRIDGE-A1B2-7K9P2Q").size());  // no door/shelf page
+  TEST_ASSERT_EQUAL_STRING("abc             ", lcdLine("abc").c_str());
+  TEST_ASSERT_EQUAL_STRING("0123456789abcdef", lcdLine("0123456789abcdefgh").c_str());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_full_reading_matches_contract);
@@ -160,5 +227,9 @@ int main() {
   RUN_TEST(test_several_probes);
   RUN_TEST(test_no_valid_probe_leaves_temperature_out);
   RUN_TEST(test_pairing_code);
+  RUN_TEST(test_air_and_single_shelf_sensor);
+  RUN_TEST(test_alarm_levels);
+  RUN_TEST(test_door_left_open_becomes_an_alarm);
+  RUN_TEST(test_lcd_pages);
   return UNITY_END();
 }

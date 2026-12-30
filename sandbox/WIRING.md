@@ -1,5 +1,7 @@
 # Sandbox wiring
 
+> This covers the sandbox only. For the whole box (DHT22, clock, LCD, LEDs, buzzer too), use [firmware/WIRING.md](../firmware/WIRING.md). The shared parts use the same pins, so nothing has to be rewired.
+
 Where each part connects on the ESP32 DevKit, and the one line to change in `esp32/src/main.c` once it's wired. Pin numbers are **GPIO numbers** (the `D21` / `G21` / `21` printed next to the header pin).
 
 > Power every sensor from **3V3**, not 5V. ESP32 pins are not 5 V tolerant.

@@ -15,6 +15,8 @@ describe("mapRawTelemetry", () => {
       boxId: "FRIDGE-A1B2",
       temperatureC: 4.2,
       probesC: [],
+      humidityPct: null,
+      airTemperatureC: null,
       door: "open",
       shelves: [{ state: "empty", compartments: {} }],
       deviceWarning: "too-high",
@@ -26,6 +28,20 @@ describe("mapRawTelemetry", () => {
     expect(
       mapRawTelemetry("b", { temperature: 6.1, temperatures: [4.2, 6.1, null], timestamp: 1 }),
     ).toMatchObject({ temperatureC: 6.1, probesC: [4.2, 6.1, null] });
+  });
+
+  it("maps humidity and air temperature", () => {
+    expect(mapRawTelemetry("b", { humidity: 55.2, airTemperature: 4.6, timestamp: 1 })).toMatchObject({
+      humidityPct: 55.2,
+      airTemperatureC: 4.6,
+    });
+  });
+
+  it("drops an impossible humidity but keeps the rest of the reading", () => {
+    expect(mapRawTelemetry("b", { temperature: 4, humidity: 3276.7, timestamp: 1 })).toMatchObject({
+      temperatureC: 4,
+      humidityPct: null,
+    });
   });
 
   it("marks missing sensors as unknown", () => {

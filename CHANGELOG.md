@@ -5,8 +5,13 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Firmware support for a DHT22 (humidity and air temperature), a DS3231 clock, a 16x2 I2C LCD, green and red status LEDs, and a buzzer.
+- Humidity and air temperature on the box page, and humidity on the overview cards. New reading fields `humidity` and `airTemperature`.
+- The box records readings after starting without internet, using the DS3231.
+- Shelf sensing with a single HW-488 IR sensor for the whole shelf (`shelfFilled`), with optional control of the sensor's EN pin.
+- Uploading without sign-in while the database is in test mode (empty `FIREBASE_API_KEY`), as in the sandbox.
 - `firmware/`: ESP32 firmware project (PlatformIO + Arduino). One library per module (sensors, WiFi, NTP, Firebase auth and database client, LittleFS offline buffer, sync service), a thin `src/main.cpp`, and host-side unit tests for the reading format and device ID.
-- `firmware/WIRING.md`: how to connect the temperature probe, door switch and compartment sensors, plus which ESP32 pins are safe, power, and troubleshooting.
+- `firmware/WIRING.md`: how to connect every part, wire by wire, in a build order with a check after each step, plus which ESP32 pins are safe, power, and troubleshooting.
 - Local test mode without Firebase: the firmware serves its readings at `http://<board>/api/reading` (`LocalApi`), and the dashboard reads them with `NEXT_PUBLIC_DATA_SOURCE=device` and `NEXT_PUBLIC_DEVICE_URL`.
 - Firmware: SSD1306 OLED display (`Display`) showing the temperature and the board's IP address.
 
@@ -20,9 +25,15 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Fixed
 - Connecting a box was rejected in device mode: nothing showed the full pairing code, so only the box ID could be entered. The code is now on the board's display, and typing just the box ID explains what is missing.
+- Firmware: a door or shelf change within a second of the previous reading is no longer lost until the next regular reading.
+- Firmware: a missing OLED is now detected and logged.
 
 ### Changed
-- Firmware: temperature probe on GPIO 21. Door switch and compartment sensors set to "not connected" until they are wired, so they show as unknown instead of false values. The Firebase upload is off for now (`kCloudUploadEnabled`), and readings are taken every 5 s while it is.
+- Firmware: temperature probes on GPIO 21, door switch on GPIO 27, shelf sensor on GPIO 32. A pin set to `-1` shows as unknown instead of a false value.
+- Firmware: the Firebase upload is on by default, and the unauthenticated local API is on only when the upload is off.
+
+### Security
+- Firmware: Firebase's TLS certificate is now verified by default. Before, it was accepted unchecked unless a root certificate was added by hand.
 
 ## [0.7.1] - 2026-11-25
 
