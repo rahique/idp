@@ -3,10 +3,10 @@
 
 #include <WiFiClientSecure.h>
 
-// Pass the PEM of the root CA to verify certificates. With nullptr, certificates
-// are NOT verified (first tests only).
+// Verifies certificates against the root CAs that ship with the ESP32 core, or
+// only against rootCaPem when one is given.
 void configureSecureClient(WiFiClientSecure& client, const char* rootCaPem);
 
-// Set once at boot (main.cpp). Used by every module that opens an HTTPS connection.
+// Optional, set once at boot (main.cpp). Used by every module that opens an HTTPS connection.
 void setSecureClientRootCa(const char* rootCaPem);
 const char* secureClientRootCa();

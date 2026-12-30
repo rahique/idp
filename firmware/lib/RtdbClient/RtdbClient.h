@@ -14,6 +14,9 @@ class RtdbClient {
 
   RtdbClient(const char* databaseUrl, FirebaseAuth& auth);
 
+  // False while the URL is empty or still the example from secrets.example.h.
+  bool configured() const;
+
   // path like "devices/FRIDGE-A1B2/latest" (no leading slash, no ".json").
   // Return the HTTP status (200 = success), a negative HTTPClient error for
   // transport failures, or kNoToken.

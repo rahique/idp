@@ -11,6 +11,10 @@ RtdbClient::RtdbClient(const char* databaseUrl, FirebaseAuth& auth)
   while (baseUrl_.endsWith("/")) baseUrl_.remove(baseUrl_.length() - 1);
 }
 
+bool RtdbClient::configured() const {
+  return baseUrl_.startsWith("https://") && baseUrl_.indexOf("your-project") < 0;
+}
+
 int RtdbClient::put(const std::string& path, const std::string& json) {
   return send("PUT", path, json);
 }
@@ -20,9 +24,11 @@ int RtdbClient::patch(const std::string& path, const std::string& json) {
 }
 
 int RtdbClient::send(const char* method, const std::string& path, const std::string& json) {
-  if (!auth_.ensureValid()) return kNoToken;
-
-  const String url = baseUrl_ + "/" + path.c_str() + ".json?auth=" + auth_.idToken();
+  String url = baseUrl_ + "/" + path.c_str() + ".json";
+  if (auth_.enabled()) {
+    if (!auth_.ensureValid()) return kNoToken;
+    url += "?auth=" + auth_.idToken();
+  }
 
   WiFiClientSecure client;
   configureSecureClient(client, secureClientRootCa());
