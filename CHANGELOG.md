@@ -11,7 +11,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Shelf sensing with a single HW-488 IR sensor for the whole shelf (`shelfFilled`), with optional control of the sensor's EN pin.
 - Uploading without sign-in while the database is in test mode (empty `FIREBASE_API_KEY`), as in the sandbox.
 - `firmware/`: ESP32 firmware project (PlatformIO + Arduino). One library per module (sensors, WiFi, NTP, Firebase auth and database client, LittleFS offline buffer, sync service), a thin `src/main.cpp`, and host-side unit tests for the reading format and device ID.
-- `firmware/WIRING.md`: how to connect the temperature probe, door switch and compartment sensors, plus which ESP32 pins are safe, power, and troubleshooting.
+- `firmware/WIRING.md`: how to connect every part, wire by wire, in a build order with a check after each step, plus which ESP32 pins are safe, power, and troubleshooting.
 - Local test mode without Firebase: the firmware serves its readings at `http://<board>/api/reading` (`LocalApi`), and the dashboard reads them with `NEXT_PUBLIC_DATA_SOURCE=device` and `NEXT_PUBLIC_DEVICE_URL`.
 - Firmware: SSD1306 OLED display (`Display`) showing the temperature and the board's IP address.
 

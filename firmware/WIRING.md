@@ -80,6 +80,42 @@ The board is an **ESP32 DevKit** (`board = esp32dev` in `platformio.ini`). Pin n
 
 All grounds must be connected together.
 
+## Build order
+
+Connect **one part at a time** and check it before adding the next. If something stops working, it is the part you just added.
+
+**Every time you change a wire:** unplug the USB cable first, and check the new wires against the table before plugging it back in. If a part gets hot or the ESP32's power LED goes out, unplug at once: it is a short circuit or swapped power wires.
+
+**Prepare:**
+
+1. On the breadboard, make three rails: **3V3**, **5V** (from the 5V / VIN pin) and **GND**. Label them. The 3V3 and 5V rails must never touch. On some breadboards the long rails are split in the middle and need a jumper wire across the gap.
+2. In `include/config.h`, switch off what isn't wired yet:
+
+   ```cpp
+   constexpr int8_t kAirSensorPin = -1;                             // DHT22, later 4
+   constexpr int8_t kDoorPin = -1;                                  // door, later 27
+   constexpr int8_t kShelfPins[kShelfRows * kShelfCols] = {-1};     // shelf, later 32
+   constexpr int8_t kBuzzerPin = -1;                                // buzzer, later 25
+   ```
+
+3. Fill in the WiFi name and password in `include/secrets.h`. The firmware takes no readings until it knows the time, and the first time comes from the internet.
+4. Flash the bare board and open the log: `pio run -t upload -t monitor`. It should say `clock set from the internet`.
+
+**Then add the parts in this order.** Where a setting is listed, change it and flash again. New readings appear every 30 seconds.
+
+| Step | Part | Setting | It works when |
+|---|---|---|---|
+| 1 | DS3231 clock ([section 6](#6-clock-ds3231-with-cr2032)) | none | The log lists `device at 0x68` |
+| 2 | LCD with level shifter ([section 7](#7-displays)) | none | The log says `16x2 LCD at 0x27` (or `0x3F`) and the LCD shows text |
+| 3 | DS18B20 probes ([section 1](#1-temperature-probes-5--ds18b20-on-one-wire)) | none | The log says `5 of 5 DS18B20 probe(s) found` |
+| 4 | DHT22 ([section 2](#2-humidity-and-air-temperature-dht22)) | `kAirSensorPin = 4` | The LCD shows `Hum` and a percentage |
+| 5 | Door switch ([section 3](#3-door-reed-switch)) | `kDoorPin = 27` | The LCD changes between `Door: OPEN` and `Door: closed` |
+| 6 | HW-488 ([section 5](#5-shelf-hw-488-ir-obstacle-sensor)) | `kShelfPins[...] = {32}` | The LCD changes between `Shelf: filled` and `Shelf: EMPTY` |
+| 7 | LEDs ([section 8](#8-leds-and-buzzer)) | none | See the test in section 8 |
+| 8 | Buzzer with transistor ([section 8](#8-leds-and-buzzer)) | `kBuzzerPin = 25` | See the test in section 8 |
+
+The LCD turns its page every 3 seconds, so wait for the right page.
+
 ## 1. Temperature probes (5 × DS18B20 on one wire)
 
 DS18B20s share one data wire: every probe has a unique serial number, so the firmware can tell them apart. Wire all five in parallel:
@@ -108,9 +144,9 @@ temp:   probe 2 = 28FF9A3B9016045A
 ...
 ```
 
-To find out where each one is, hold one probe in your hand for 20 seconds and watch which number rises on the display or the dashboard. Write the numbers on the cables.
+To find out where each one is, hold one probe in your hand for 20 seconds and watch which number rises on the OLED or the dashboard. Write the numbers on the cables.
 
-- **Check:** all 5 found, and the display's fourth line shows 5 values. A probe shown as `--` (null on the dashboard) gave no reading; the box still uses the others. If a probe is missing at boot, the firmware looks for it again before every reading, so you can plug it in while running.
+- **Check:** all 5 found, and the LCD shows a temperature (the warmest probe). The OLED's fourth line shows all 5 values. A probe shown as `--` (null on the dashboard) gave no reading; the box still uses the others. If a probe is missing at boot, the firmware looks for it again before every reading, so you can plug it in while running.
 
 ## 2. Humidity and air temperature (DHT22)
 
@@ -122,7 +158,7 @@ To find out where each one is, hold one probe in your hand for 20 seconds and wa
 
 - On a bare 4-pin DHT22 the pins are, from the left with the grille facing you: VCC, DATA, unused, GND.
 - The dashboard shows its humidity and air temperature. The too warm / too cold alerts still come from the DS18B20 probes. Without any probes (`kTempProbeCount = 0`), the DHT22's temperature is used for the alerts as well.
-- **Check:** the box page shows a Humidity card. `no answer from the DHT22` in the serial log means DATA is on the wrong pin or the pull-up is missing.
+- **Check:** the LCD's temperature page also shows the humidity, and the box page in the dashboard shows a Humidity card. `no answer from the DHT22` in the serial log means DATA is on the wrong pin or the pull-up is missing.
 
 ## 3. Door (reed switch)
 
@@ -134,7 +170,7 @@ To find out where each one is, hold one probe in your hand for 20 seconds and wa
 - Door shut: the magnet closes the switch and GPIO 27 reads LOW (**closed**). Door open: the internal pull-up pulls it HIGH (**open**).
 - A reed switch has no polarity, so either leg can go to GPIO 27.
 - If the dashboard shows the door the wrong way round, you have a normally closed switch. Swap it, or set `kDoorOpenLevel = 0` in `config.h`.
-- **Check:** open the door. The red LED turns on at once, and the dashboard updates within a few seconds.
+- **Check:** open and shut the door. The LCD's door page changes between `Door: OPEN` and `Door: closed`, and the dashboard updates within a few seconds.
 
 ## 4. I2C bus (clock and displays)
 
@@ -152,7 +188,7 @@ The DS3231, the LCD and the OLED share the same two wires. The serial log lists 
 ## 5. Shelf (HW-488 IR obstacle sensor)
 
 ```
-   3V3     ──── +
+   3V3     ──── +         (never 5V: OUT would then put 5 V on GPIO 32)
    GND     ──── GND
    GPIO 32 ──── OUT (S)
                 EN: jumper on, nothing connected
@@ -186,14 +222,32 @@ The DS3231, the LCD and the OLED share the same two wires. The serial log lists 
 
 ## 7. Displays
 
-**16x2 LCD:**
+**16x2 LCD, through the level shifter:**
 
 ```
-   5V / VIN ──────────────── VCC
-   GND      ──────────────── GND
-   GPIO 23  ── LV │ HV ───── SDA      level shifter: LV side to 3V3,
-   GPIO 22  ── LV │ HV ───── SCL      HV side to 5V, GND to GND
+     ESP32 side           level shifter           LCD backpack
+                        ┌───────────────┐
+   3V3 ─────────────────┤ LV         HV ├───── 5V / VIN ───── VCC
+   GND ─────────────────┤ GND       GND ├───── GND ────────── GND
+   GPIO 23 ─────────────┤ LV1       HV1 ├──────────────────── SDA
+   GPIO 22 ─────────────┤ LV2       HV2 ├──────────────────── SCL
+                        └───────────────┘
 ```
+
+| From | To |
+|---|---|
+| 3V3 rail | Level shifter **LV** |
+| 5V rail | Level shifter **HV** |
+| 5V rail | LCD **VCC** |
+| GND rail | Level shifter **GND** (both, if it has two) |
+| GND rail | LCD **GND** |
+| GPIO 23 | Level shifter **LV1** |
+| GPIO 22 | Level shifter **LV2** |
+| Level shifter **HV1** | LCD **SDA** |
+| Level shifter **HV2** | LCD **SCL** |
+
+- Some level shifters label the channels A1/B1 and A2/B2, where A is usually the low-voltage side. Follow the labels on yours: the ESP32 and 3V3 belong on the same side.
+- The clock and the OLED connect directly to GPIO 23 and GPIO 22, on the ESP32's side of the level shifter.
 
 - The backpack pulls SDA and SCL up to its own supply. At 5 V, that is too much for the ESP32, so it needs the level shifter.
 - No level shifter? Power the LCD from **3V3** and connect it directly. That is safe, but many LCDs are then faint or blank.
@@ -213,8 +267,20 @@ The DS3231, the LCD and the OLED share the same two wires. The serial log lists 
    GND ─────────────────────────────── emitter
 ```
 
+**LEDs:** the long leg is plus. The resistor can go on either side of the LED, but each LED needs its own.
+
+**Buzzer:**
+
+| From | To |
+|---|---|
+| 5V rail | Buzzer **+** (marked, or the longer leg) |
+| Buzzer **−** | Transistor **collector** (C) |
+| GPIO 25 | One end of the 1 kΩ resistor |
+| Other end of the resistor | Transistor **base** (B) |
+| GND rail | Transistor **emitter** (E) |
+
 - **Don't connect the buzzer straight to GPIO 25.** It needs 5 V and about 30 mA, more than an ESP32 pin should give.
-- The order of the transistor's legs differs per type. Check its datasheet.
+- The order of the transistor's legs differs per type. With the flat side facing you and the legs down, an S8050 or PN2222A is usually E, B, C from the left, and a P2N2222A or BC547 is C, B, E. Check the datasheet of yours.
 - A 3-pin buzzer *module* already has the transistor: signal to GPIO 25, power from **3V3**. If it sounds when it should be silent, it is a low-trigger module: set `kBuzzerOnLevel = 0`.
 
 | What you see and hear | Meaning |
@@ -223,7 +289,15 @@ The DS3231, the LCD and the OLED share the same two wires. The serial log lists 
 | Red, silent | Door open, or no temperature reading |
 | Red blinking, two short beeps every 5 s | Temperature outside 2–8 °C, or the door open for more than a minute |
 
-At room temperature the alarm sounds all the time, because the limits are for a fridge. While testing, raise `kTempMaxC` or set `kBuzzerPin = -1`. The limits are in `config.h` and separate from the range you set in the dashboard, so change both.
+The limits are in `config.h` and separate from the range you set in the dashboard, so change both.
+
+**Test at room temperature.** The limits are for a fridge, so on your desk the alarm goes off all the time. To test the LEDs and the buzzer:
+
+1. Set `kTempMaxC = 40.0f` in `config.h` and flash. With the door shut, the **green** LED is on.
+2. Open the door: the **red** LED turns on, without sound.
+3. Leave it open for a minute: red blinks and the buzzer beeps twice every 5 seconds.
+4. Shut the door: back to green.
+5. **Set `kTempMaxC` back to `8.0f`** and flash again before using the box.
 
 ## One sensor per compartment
 
@@ -260,11 +334,14 @@ constexpr int8_t kShelfPins[kShelfRows * kShelfCols] = {32, 26, 14, 13, 16, 17};
 
 | What you see | Likely cause |
 |---|---|
-| Temperature always "No data", `0 of 5 DS18B20 probe(s) found` | Missing 4.7 kΩ pull-up, DATA on the wrong pin, or VCC/GND swapped |
+| Temperature always "No data", LCD shows `No temperature`, no `DS18B20 probe(s) found` line in the log | Missing 4.7 kΩ pull-up, DATA on the wrong pin, or VCC/GND swapped |
 | Fewer than 5 probes found | A loose wire on that probe, or a shorted probe. Unplug probes one at a time to find it |
 | OLED stays dark, `no SSD1306 at 0x3C` in the log | SDA/SCL swapped, wrong address (`0x3D`), or no power |
-| LCD lit but empty, or a row of blocks | Contrast: turn the potentiometer on the back |
+| LCD lit but empty, or a row of blocks | If the log says `16x2 LCD at ...`: contrast, turn the potentiometer on the back. If it says `no LCD at 0x27 or 0x3F`: see the next row |
+| Clock is found but the LCD isn't | The level shifter: LV needs 3V3, HV needs 5V, GND must be connected, and LV1/HV1 and LV2/HV2 belong together |
+| LCD stays on `Waiting for clock` or `No WiFi, retry` | No time yet, so no readings. Check the WiFi name and password in `secrets.h` (2.4 GHz only) |
 | `time not set (new or empty battery?)` at every start | Empty or missing CR2032 |
+| Board restarts when WiFi connects or the buzzer sounds | Not enough power: use a better USB cable or a 5 V supply of at least 1 A |
 | Buzzer never stops, or never sounds | Wrong `kBuzzerOnLevel`, or the transistor's legs are swapped |
 | Shelf turns "Empty" while a box is still there | The receiver faded out the beam: use the EN pin (section 5) |
 | Temperature shows 85 °C once, then "No data" | Probe power problem. The firmware rejects 85 °C, which the probe reports when it resets |
