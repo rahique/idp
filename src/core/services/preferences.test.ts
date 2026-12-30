@@ -23,6 +23,8 @@ const reading = (at: number, temperatureC: number): TelemetrySnapshot => ({
   boxId: "a",
   temperatureC,
   probesC: [],
+  humidityPct: null,
+  airTemperatureC: null,
   door: "closed",
   shelves: [{ state: "filled", compartments: {} }],
   deviceWarning: "none",

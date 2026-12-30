@@ -8,8 +8,7 @@ import { ShelfStatusChips } from "@/features/shelves/components/shelf-status-chi
 import { useTemperatureFormat } from "@/features/settings/hooks/use-preferences";
 import { useNow } from "@/hooks/use-now";
 import { toBoxViewModel } from "../box-view-model";
-import { probeCount, probeSummary } from "../format";
-import { formatTime } from "../format";
+import { formatHumidity, formatTime, probeCount, probeSummary } from "../format";
 import { useLatestTelemetry } from "../hooks/use-latest-telemetry";
 
 /** Overview card: box-level temperature and door, plus each monitored shelf. */
@@ -41,6 +40,9 @@ export function BoxCard({ box }: { box: Box }) {
           <p className="text-title-1-semibold text-text-primary">{formatTemperature(view.temperatureC)}</p>
           {probeCount(view.snapshot) > 1 && (
             <p className="text-caption-1-regular text-text-tertiary">{probeSummary(view.snapshot)}</p>
+          )}
+          {view.snapshot && view.snapshot.humidityPct !== null && (
+            <p className="text-caption-1-regular text-text-tertiary">Humidity {formatHumidity(view.snapshot.humidityPct)}</p>
           )}
         </div>
       )}

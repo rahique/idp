@@ -29,6 +29,8 @@ const snapshot = (overrides: Partial<TelemetrySnapshot> = {}): TelemetrySnapshot
   boxId: box.id,
   temperatureC: 5,
   probesC: [],
+  humidityPct: null,
+  airTemperatureC: null,
   door: "closed",
   shelves: [shelfOnly("filled")],
   deviceWarning: "none",
