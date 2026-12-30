@@ -1,7 +1,7 @@
 # IDP Fridge: IoT box monitoring dashboard
 
 A web dashboard for ESP32-monitored boxes (fridges, storage containers). Each box shows:
-- temperature
+- temperature and humidity
 - door open/closed
 - shelf empty/filled
 - too-cold/too-warm warnings
@@ -33,13 +33,13 @@ Every architectural choice is recorded in [`decision.md`](./decision.md).
 
 ```bash
 npm install
-cp .env.example .env.local   # then set NEXT_PUBLIC_DEVICE_URL
+cp .env.example .env.local   # then fill it in
 npm run dev                  # http://localhost:3000
 ```
 
 There is no demo data. The dashboard shows real readings from one of two sources:
-- **`device`** (default): one ESP32 read directly over the local network, without Firebase. Set `NEXT_PUBLIC_DEVICE_URL=http://<board-ip>` (the IP is on the board's display). Connect the box with the pairing code on its display. See [firmware/README.md](./firmware/README.md#testing-without-firebase).
-- **`firebase`**: fill in the Firebase values in `.env.local` and set `NEXT_PUBLIC_DATA_SOURCE=firebase`.
+- **`firebase`**: the Realtime Database the ESP32 uploads to, which is what the firmware does by default. Fill in the Firebase values in `.env.local`; [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) lists where to find them.
+- **`device`** (used when `NEXT_PUBLIC_DATA_SOURCE` is not set): one ESP32 read directly over the local network, without Firebase. Set `kCloudUploadEnabled = false` in the firmware and `NEXT_PUBLIC_DEVICE_URL=http://<board-ip>` (the IP is on the board's display). Connect the box with the pairing code on its display. See [firmware/README.md](./firmware/README.md#testing-without-firebase).
 
 ## Scripts
 

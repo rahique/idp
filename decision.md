@@ -399,3 +399,22 @@ timestamp: epoch seconds
 - A fresh checkout needs a board (or Firebase) to show anything; there is no offline demo.
 - No browser test until one is rebuilt against a stand-in board.
 - The secret travels in a URL on the local network in device mode. Acceptable for a development mode on a trusted network; Firebase mode checks it server-side as before.
+
+## D-030: Firebase upload on by default; humidity, clock, LCD, LEDs and buzzer in the main firmware
+**Date:** 2026-12-30 · **Status:** Accepted · **Revises:** D-027 (TLS), D-028 (upload switched off)
+
+**Context:** `sandbox/` (a separate ESP-IDF test program, not used by the app) proved the path from the ESP32 through the Realtime Database to a web page. The team wants that in the main project, together with the rest of the hardware: a door switch, one HW-488 IR sensor for the shelf, a DHT22, a DS3231, a 16x2 I2C LCD, a buzzer and two LEDs.
+
+**Decision:**
+- **Upload:** the main firmware already had its own Firebase client, so the sandbox code is not copied. `kCloudUploadEnabled` is now `true`, and the local API is on only when it is `false`. Like the sandbox, an empty API key uploads without signing in, for a database in test mode only.
+- **TLS:** certificates are verified by default against the root CA list in the ESP32 core. The device password and all readings travel over this connection.
+- **Humidity:** new optional fields `humidity` and `airTemperature`. They are shown but raise no alerts: the DS18B20 probes stay the reference for the temperature range. With no probes configured, the DHT22's temperature is used as `temperature`.
+- **Shelf:** one sensor (a 1 × 1 layout) is sent as `shelfFilled` for the whole shelf. Several sensors still send `compartmentsFilled`.
+- **Clock:** the system clock starts from the DS3231 and is corrected by NTP, which also updates the DS3231. The RTC stores UTC.
+- **Local alarm:** `AlarmPolicy` (host-tested) picks OK, warning or alarm. `StatusIndicator` shows it from a timer, so beeps keep their rhythm during uploads. An empty shelf doesn't trigger it, because that isn't urgent.
+- **Displays:** the LCD and the OLED are both optional and found at boot.
+
+**Consequences:**
+- The alarm limits on the board (`kTempMinC`, `kTempMaxC`) are separate from the range set in the dashboard. The board never reads from the database, so both must be changed by hand.
+- The HW-488's receiver can fade out a constant beam, so a box that stays put may read as empty. The firmware can pulse the beam through the EN pin (`kShelfEnablePin`). This is off by default, because driving EN with the module's jumper still fitted would short the supply.
+- Compiled and unit-tested, but not yet run on the hardware or against a real Firebase project.

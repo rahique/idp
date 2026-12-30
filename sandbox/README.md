@@ -2,6 +2,8 @@
 
 Quick experiments, separate from the main dashboard (`src/`) and firmware (`firmware/`). Nothing here is used by the app.
 
+The Firebase upload tried out here is now part of the main firmware: see [Connecting to Firebase](../firmware/README.md#connecting-to-firebase), which also maps this sandbox's `secrets.h` names to the main ones.
+
 ```
 sandbox/
   esp32/   main.c: WiFi -> NTP clock -> temperature probes, door, shelf -> Firebase (plain C, ESP-IDF)
