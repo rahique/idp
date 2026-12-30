@@ -30,6 +30,10 @@ struct Reading {
   bool hasWarning = false;
   TempWarning warning = TempWarning::None;
 
+  bool hasAir = false;  // DHT22
+  float airTemperature = 0.0f;  // °C
+  float humidity = 0.0f;        // relative, 0-100 %
+
   bool hasDoor = false;
   bool doorOpen = false;
 
@@ -47,6 +51,8 @@ struct Reading {
   // warning is "high" if any probe is above maxC, else "low" if any is below minC.
   // With no valid probe, temperature and warning are left out.
   void setTemperatures(const float* celsius, const bool* valid, uint8_t count, float minC, float maxC);
+  // Shown next to the probes; only the probes decide the temperature warning.
+  void setAir(float celsius, float humidityPercent);
   void setDoor(bool open);
   void setShelf(bool filled);
   // Returns false if the grid is empty or larger than kMaxGridSide.

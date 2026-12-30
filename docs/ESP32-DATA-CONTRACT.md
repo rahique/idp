@@ -21,6 +21,8 @@ The ESP32 must sign in with its own Firebase Auth account (email/password). The 
 {
   "temperature": 4.2,
   "temperatures": [4.1, 4.2, null, 3.9, 4.0],
+  "airTemperature": 4.6,
+  "humidity": 55.2,
   "doorOpen": false,
   "shelfFilled": true,
   "compartmentsFilled": { "0-0": true, "0-1": false, "1-2": null },
@@ -34,6 +36,8 @@ The ESP32 must sign in with its own Firebase Auth account (email/password). The 
 | `timestamp` | number | **yes** | When the sensor took the reading, as **Unix seconds**. Keep the original time when uploading buffered readings later. |
 | `temperature` | number or null | no | °C. With several probes, the warmest one |
 | `temperatures` | array of number or null | no | One value per probe in the box, probe 1 first, in °C. `null` = that probe gave no reading. The dashboard checks every probe against the range: the box is too warm if any probe is above it, too cold if any is below it. |
+| `airTemperature` | number or null | no | °C from the humidity sensor (DHT22). Shown only; it raises no alerts |
+| `humidity` | number or null | no | Relative humidity, 0–100 %. A value outside that range is dropped |
 | `doorOpen` | boolean | no | `true` = open |
 | `shelfFilled` | boolean | no | One sensor for the whole shelf |
 | `compartmentsFilled` | object | no | One sensor per compartment. Keys are `"row-column"` counted from 0 (`"1-2"` is compartment **B3** in the Shelf Builder). `null` means no reading. |

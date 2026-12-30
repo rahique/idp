@@ -45,6 +45,12 @@ void Reading::setTemperature(float celsius, float minC, float maxC) {
   warning = evaluateTempWarning(celsius, minC, maxC);
 }
 
+void Reading::setAir(float celsius, float humidityPercent) {
+  hasAir = true;
+  airTemperature = celsius;
+  humidity = humidityPercent;
+}
+
 void Reading::setDoor(bool open) {
   hasDoor = true;
   doorOpen = open;
@@ -93,6 +99,10 @@ std::string toJson(const Reading& r) {
         probes.add(nullptr);
       }
     }
+  }
+  if (r.hasAir) {
+    doc["airTemperature"] = roundf(r.airTemperature * 10.0f) / 10.0f;
+    doc["humidity"] = roundf(r.humidity * 10.0f) / 10.0f;
   }
   if (r.hasDoor) doc["doorOpen"] = r.doorOpen;
   if (r.hasShelf) doc["shelfFilled"] = r.shelfFilled;

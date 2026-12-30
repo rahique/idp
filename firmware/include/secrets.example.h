@@ -17,6 +17,8 @@
 #define PAIRING_SECRET ""
 
 // Firebase (project settings -> General -> Web app)
+// An empty FIREBASE_API_KEY ("") sends readings without signing in. That only works while
+// the database is in test mode, where anyone with the URL can read and write it.
 #define FIREBASE_API_KEY "AIza..."
 #define FIREBASE_DATABASE_URL "https://your-project-default-rtdb.europe-west1.firebasedatabase.app"
 
@@ -24,7 +26,6 @@
 #define FIREBASE_DEVICE_EMAIL "fridge-a1b2@devices.local"
 #define FIREBASE_DEVICE_PASSWORD "a-long-random-password"
 
-// Optional: PEM of the root CA that signs googleapis.com / firebasedatabase.app
-// (e.g. Google Trust Services GTS Root R1). Without it, TLS certificates are
-// NOT verified. Fine for a first test, not for production.
+// Optional: trust only this root CA (PEM). Without it, certificates are verified against
+// the list of root CAs that ships with the ESP32 core, which includes Google's.
 // #define FRIDGE_ROOT_CA "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
